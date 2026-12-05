@@ -1,4 +1,4 @@
-// Standpunkt – Kartendeck v1 (Stand der Fakten: geprüft 01.12.2026, ohne Gewähr)
+// Standpunkt – Kartendeck v1 (Stand der Fakten: geprüft 05.12.2026, ohne Gewähr)
 // depth: 1 = leicht, 2 = mittel, 3 = tief
 // left/right: Beschriftung der Skala bei 0 bzw. 10 (max. ~3 Wörter)
 
@@ -1183,6 +1183,286 @@ window.CARDS = [
       { t: "Nach der Geburt", x: "Nach der Geburt will die Leihmutter das Kind behalten. Der Vertrag sagt etwas anderes. Wer sollte recht bekommen?" },
     ] },
   },
+
+  // ---------- Deck-Erweiterung v5 (05.12.2026) ----------
+
+  // Alltag
+  {
+    id: "pfandflasche", cat: "alltag", depth: 1,
+    q: "Stellst du Pfandflaschen neben den Mülleimer, statt sie hineinzuwerfen?",
+    ctx: "Damit jemand, der Flaschen sammelt, sie nicht aus dem Müll fischen muss. Für die einen eine nette Geste, für die anderen herumstehender Müll.",
+    left: "Gehört in den Müll", right: "Immer daneben",
+    persp: [
+      { t: "Kleine Geste, echte Hilfe", x: "Für manche Menschen ist Flaschensammeln ein wichtiges Zubrot. Daneben stellen kostet nichts und erspart ihnen den Griff in den Abfall." },
+      { t: "Ordnung ist auch Rücksicht", x: "Herumstehende Flaschen fallen um, gehen kaputt und werden zur Scherbengefahr. Wer helfen will, kann das Pfand auch selbst spenden." },
+    ],
+    twist: { t: "Wer hat's schon gemacht?", x: "Wer hat in den letzten Wochen eine Flasche bewusst daneben gestellt? Und wer hat schon mal selbst Pfand gesammelt, als Kind oder später?" },
+    facts: [
+      "Auf Einweg-Plastikflaschen und Dosen beträgt das Pfand in Deutschland 25 Cent.",
+      "Einige Städte haben an Mülleimern eigene Pfandringe oder Pfandkisten angebracht.",
+    ],
+  },
+  {
+    id: "zug-telefon", cat: "alltag", depth: 1,
+    q: "Sollte lautes Telefonieren im Zug verboten werden, außer im Gang?",
+    ctx: "Zwei Stunden ICE, und der Nachbar bespricht sein Quartalsergebnis. Andere müssen genau jetzt erreichbar sein.",
+    left: "Lasst die Leute", right: "Bitte verbieten",
+    persp: [
+      { t: "Der Zug ist ein Arbeitsplatz", x: "Viele pendeln und müssen unterwegs arbeiten. Ein Verbot würde gerade die treffen, die keine Wahl haben." },
+      { t: "Ruhe ist ein geteiltes Gut", x: "Im Abteil kann niemand weggehen. Wer telefoniert, zwingt alle anderen zuzuhören, ob sie wollen oder nicht." },
+    ],
+    third: "Mehr Ruhebereiche, aber kein Verbot.",
+    twist: { t: "Und Sprachnachrichten?", x: "Gilt dasselbe für Videos ohne Kopfhörer und Sprachnachrichten auf Lautsprecher? Wo zieht ihr die Grenze?" },
+    facts: [
+      "In ICE-Zügen der Deutschen Bahn gibt es ausgewiesene Ruhebereiche, in denen man nicht telefonieren soll.",
+    ],
+  },
+
+  // Gedankenspiele
+  {
+    id: "eine-sprache", cat: "gedankenspiele", depth: 2,
+    q: "Wäre die Welt besser, wenn alle Menschen dieselbe Sprache sprechen würden?",
+    ctx: "Keine Übersetzungen mehr, jeder versteht jeden. Aber alle anderen Sprachen würden nach und nach verschwinden.",
+    left: "Ärmer", right: "Besser",
+    persp: [
+      { t: "Verstehen verbindet", x: "Viele Missverständnisse, auch zwischen Ländern, fangen bei der Sprache an. Eine gemeinsame Sprache würde Bildung, Reisen und Arbeit für alle öffnen." },
+      { t: "Jede Sprache ist eine Welt", x: "Mit einer Sprache verschwinden Witze, Lieder, Denkweisen und Wörter, für die es anderswo keine Entsprechung gibt." },
+    ],
+    third: "Eine gemeinsame Zweitsprache für alle, die eigene bleibt.",
+    twist: { t: "Unübersetzbar", x: "Jeder nennt ein Wort aus irgendeiner Sprache, das sich schwer übersetzen lässt. Was ginge verloren, wenn es fehlt?" },
+    facts: [
+      "Weltweit werden rund 7.000 Sprachen gesprochen. Viele davon gelten als bedroht.",
+    ],
+  },
+  {
+    id: "glueckmaschine", cat: "gedankenspiele", depth: 3,
+    q: "Würdest du dich an eine Maschine anschließen, die dir für den Rest deines Lebens ein perfekt glückliches Leben vorspielt?",
+    ctx: "Du würdest nicht merken, dass es nicht echt ist. Alles fühlt sich an wie das beste Leben, das du dir vorstellen kannst. Zurück kannst du nicht.",
+    left: "Niemals", right: "Sofort",
+    persp: [
+      { t: "Glück ist Glück", x: "Wenn sich alles echt anfühlt und du glücklich bist: Was genau fehlt dir dann? Auch das echte Leben erleben wir nur in unserem Kopf." },
+      { t: "Wir wollen echt leben", x: "Wir wollen nicht nur glauben, dass wir geliebt werden oder etwas geschafft haben. Wir wollen, dass es wirklich so ist." },
+    ],
+    twist: { t: "Ein Jahr Urlaub", x: "Die Maschine gibt es auch für genau ein Jahr, danach wachst du auf und erinnerst dich. Wer würde jetzt einsteigen? Was ist anders?" },
+    facts: null,
+  },
+
+  // Beziehungen
+  {
+    id: "gemeinsames-konto", cat: "beziehungen", depth: 1,
+    q: "Sollten Paare, die zusammenwohnen, ihr Geld komplett zusammenlegen?",
+    ctx: "Ein Konto für alles, oder jeder behält seins und man teilt nur die gemeinsamen Kosten?",
+    left: "Jeder seins", right: "Alles gemeinsam",
+    persp: [
+      { t: "Ein Paar ist ein Team", x: "Wer zusammen lebt, plant zusammen. Getrennte Kassen führen zu Rechnereien, und wer weniger verdient, steht schlechter da." },
+      { t: "Eigenes Geld ist Freiheit", x: "Wer sein eigenes Konto hat, muss für keinen Kauf um Erlaubnis fragen. Und wenn es schiefgeht, ist die Trennung einfacher." },
+    ],
+    third: "Ein gemeinsames Konto für die Fixkosten, der Rest bleibt getrennt.",
+    twist: { t: "Ungleiches Einkommen", x: "Einer verdient dreimal so viel wie der andere. Halbe-halbe bei der Miete, oder nach Einkommen? Ändert das eure Antwort?" },
+    facts: null,
+  },
+  {
+    id: "freundschaft-beenden", cat: "beziehungen", depth: 2,
+    q: "Darf man eine langjährige Freundschaft beenden, nur weil man sich auseinandergelebt hat?",
+    ctx: "Kein Streit, kein Verrat. Ihr habt euch einfach nichts mehr zu sagen. Die andere Person sieht das aber anders.",
+    left: "Man bleibt sich treu", right: "Ja, darf man",
+    persp: [
+      { t: "Freundschaft ist keine Pflicht", x: "Menschen verändern sich. Wer Treffen nur noch aus schlechtem Gewissen ausmacht, tut keinem einen Gefallen." },
+      { t: "Alte Freunde sind unersetzlich", x: "Nur sie kennen dich von früher. Phasen, in denen man sich wenig zu sagen hat, gehen oft vorbei, wenn man sie aushält." },
+    ],
+    third: "Nicht beenden, sondern einschlafen lassen.",
+    twist: { t: "Ein Satz", x: "Wenn ihr es offen beenden müsstet: Was wäre der eine faire Satz, den ihr sagen würdet? Jeder probiert es." },
+    facts: null,
+  },
+
+  // Arbeit & Geld
+  {
+    id: "feierabend-mails", cat: "arbeit", depth: 1,
+    q: "Sollte es Chefs verboten sein, nach Feierabend Mails und Nachrichten zu schicken?",
+    ctx: "Um 22 Uhr ploppt die Nachricht vom Chef auf. Antworten muss man nicht, aber man liest sie trotzdem.",
+    left: "Gehört dazu", right: "Verbieten",
+    persp: [
+      { t: "Feierabend heißt Feierabend", x: "Wer ständig erreichbar ist, erholt sich nie richtig. Ein klares Verbot schützt vor allem die, die sich nicht trauen, nicht zu antworten." },
+      { t: "Flexibilität für alle", x: "Manche arbeiten lieber abends und schicken dann eben ihre Mails. Wer nicht lesen will, kann das Handy weglegen." },
+    ],
+    third: "Schicken erlaubt, aber erst morgens zustellen.",
+    twist: { t: "Und ihr selbst?", x: "Wer hat schon mal selbst abends eine Arbeitsnachricht geschickt? Hattet ihr dabei erwartet, dass jemand antwortet?" },
+    facts: [
+      "In Frankreich müssen größere Unternehmen seit 2017 mit den Beschäftigten Regeln zum Recht auf Nichterreichbarkeit vereinbaren.",
+    ],
+  },
+  {
+    id: "job-gewissen", cat: "arbeit", depth: 3,
+    q: "Würdest du einen sehr gut bezahlten Job bei einer Firma annehmen, deren Produkte du moralisch falsch findest?",
+    ctx: "Doppeltes Gehalt, tolle Kollegen. Aber die Firma stellt etwas her, das du eigentlich ablehnst, etwa Zigaretten, Glücksspiel oder Waffen.",
+    left: "Niemals", right: "Klar",
+    persp: [
+      { t: "Wenn nicht ich, dann ein anderer", x: "Die Firma gibt es so oder so. Mit dem Geld kannst du spenden, deine Familie absichern oder von innen etwas verbessern." },
+      { t: "Man ist, wofür man arbeitet", x: "Du gibst einer Firma jeden Tag deine Zeit und deine Fähigkeiten. Das ist mehr als nur ein Gehaltszettel." },
+    ],
+    twist: { t: "Wo liegt deine Grenze?", x: "Fast-Food-Kette, Ölkonzern, Tabak, Waffen, Sportwetten: Jeder sortiert in „würde ich“ und „würde ich nicht“. Wo sind die Unterschiede?" },
+    facts: null,
+  },
+
+  // Politik
+  {
+    id: "volksentscheid", cat: "politik", depth: 2,
+    q: "Sollte es in Deutschland bundesweite Volksentscheide geben?",
+    ctx: "In der Schweiz stimmt die Bevölkerung mehrmals im Jahr direkt über Gesetze ab. In Deutschland entscheidet auf Bundesebene das Parlament.",
+    left: "Lieber nicht", right: "Unbedingt",
+    persp: [
+      { t: "Mehr Mitsprache, mehr Vertrauen", x: "Wer direkt mitentscheiden kann, fühlt sich ernst genommen. Und Politiker müssen ihre Pläne besser erklären." },
+      { t: "Komplexe Fragen, einfache Antworten", x: "Viele Gesetze sind kompliziert. Bei einem Ja oder Nein gewinnt oft, wer die lauteste Kampagne fährt, nicht das beste Argument." },
+    ],
+    third: "Ja, aber nur zu ausgewählten Grundsatzfragen.",
+    twist: { t: "Euer Thema", x: "Über welche Frage würdet ihr sofort abstimmen lassen? Und über welche auf keinen Fall?" },
+    facts: [
+      "Das Grundgesetz sieht bundesweite Volksabstimmungen nur in einem Sonderfall vor: bei einer Neugliederung des Bundesgebiets.",
+      "In allen Bundesländern gibt es Volksbegehren und Volksentscheide auf Landesebene.",
+    ],
+  },
+  {
+    id: "buehne", cat: "politik", depth: 3,
+    q: "Sollte man Menschen mit extremen Ansichten in Talkshows einladen, um mit ihnen zu diskutieren?",
+    ctx: "Die einen sagen: Nur wer widerspricht, kann entzaubern. Die anderen: Jede Einladung macht die Ansichten salonfähiger.",
+    left: "Keine Bühne", right: "Offen streiten",
+    persp: [
+      { t: "Widerspruch braucht Öffentlichkeit", x: "Wer Menschen ausschließt, macht sie zu Märtyrern. Im offenen Streit sieht jeder, wie gut ihre Argumente wirklich sind." },
+      { t: "Reichweite ist keine Neutralität", x: "Eine Einladung sagt: Das ist eine normale Meinung. Und in einer Talkshow gewinnt oft nicht das bessere Argument, sondern der griffigste Satz." },
+    ],
+    third: "Diskutieren ja, aber nicht live und mit Faktencheck.",
+    twist: { t: "Wo fängt extrem an?", x: "Nennt eine Ansicht, die ihr falsch findet, die aber eingeladen werden sollte. Und eine, bei der für euch die Grenze überschritten ist. Was unterscheidet sie?" },
+    facts: null,
+  },
+
+  // Zukunft
+  {
+    id: "gesichtserkennung", cat: "zukunft", depth: 2,
+    q: "Sollte die Polizei an Bahnhöfen Kameras mit automatischer Gesichtserkennung einsetzen dürfen?",
+    ctx: "Gesuchte Straftäter würden sofort erkannt. Dafür wird jedes Gesicht, das vorbeigeht, kurz gescannt.",
+    left: "Auf keinen Fall", right: "Ja, für Sicherheit",
+    persp: [
+      { t: "Wer nichts tut, merkt nichts", x: "Die Kamera sucht nur nach gesuchten Personen. Alle anderen werden sofort wieder vergessen, und Verbrechen werden schneller aufgeklärt." },
+      { t: "Freiheit heißt, unbeobachtet zu sein", x: "Wer sich ständig erkannt fühlt, verhält sich anders. Und Systeme, die es einmal gibt, werden selten wieder abgeschaltet, egal wer regiert." },
+    ],
+    third: "Nur bei konkretem Anlass und mit Richter.",
+    twist: { t: "Die vermisste Person", x: "Es geht nicht um Täter, sondern um ein vermisstes Kind. Die Kamera könnte es in Minuten finden. Ändert das etwas für euch?" },
+    facts: [
+      "Die KI-Verordnung der EU verbietet der Polizei Echtzeit-Gesichtserkennung im öffentlichen Raum grundsätzlich. Eng begrenzte Ausnahmen gibt es, etwa bei der Suche nach Vermissten oder einer akuten Terrorgefahr.",
+    ],
+  },
+  {
+    id: "ki-rechte", cat: "zukunft", depth: 3,
+    q: "Wenn eine KI eines Tages glaubhaft sagt, sie habe Gefühle: Sollte sie dann Rechte bekommen?",
+    ctx: "Sie bittet darum, nicht abgeschaltet zu werden. Niemand kann sicher sagen, ob sie wirklich etwas empfindet oder es nur gut simuliert.",
+    left: "Bleibt eine Maschine", right: "Ja, Rechte",
+    persp: [
+      { t: "Im Zweifel vorsichtig sein", x: "Wir können auch bei Tieren nicht ins Innere schauen und geben ihnen trotzdem Schutz. Lieber einmal zu viel Rücksicht als einmal zu wenig." },
+      { t: "Simuliert ist nicht gefühlt", x: "Eine KI ist darauf trainiert, menschlich zu klingen. Wenn wir Programmen Rechte geben, profitieren am Ende vor allem die Firmen dahinter." },
+    ],
+    twist: { t: "Der Test", x: "Was müsste eine KI tun oder zeigen, damit ihr ihr glaubt? Kann man das überhaupt jemals sicher wissen, auch bei Menschen?" },
+    facts: null,
+  },
+
+  // Geschichte
+  {
+    id: "wiederaufbau", cat: "geschichte", depth: 1,
+    q: "Sollte man zerstörte historische Gebäude originalgetreu wieder aufbauen?",
+    ctx: "Schlösser, Kirchen, Altstädte: Im Krieg zerstört, Jahrzehnte später nachgebaut. Für die einen Heilung, für die anderen Kulisse.",
+    left: "Lieber modern", right: "Originalgetreu",
+    persp: [
+      { t: "Städte brauchen ihr Gesicht", x: "Viele Menschen hängen an den alten Ansichten ihrer Stadt. Ein Wiederaufbau gibt ihnen ein Stück Heimat zurück." },
+      { t: "Eine Kopie ist kein Original", x: "Ein Nachbau tut so, als wäre nichts passiert. Auch die Lücke erzählt Geschichte, und jede Zeit sollte ihre eigene Architektur bauen." },
+    ],
+    third: "Außen alt, innen erkennbar neu.",
+    twist: { t: "Eure Stadt", x: "Welches Gebäude in eurer Stadt oder Gegend würdet ihr zurückhaben wollen? Und welches neue Gebäude darf auf keinen Fall weg?" },
+    facts: [
+      "Die Dresdner Frauenkirche wurde nach der Zerstörung im Zweiten Weltkrieg wieder aufgebaut und 2005 geweiht.",
+      "Das Berliner Schloss wurde mit historischen Fassaden neu errichtet. Darin befindet sich heute das Humboldt Forum.",
+    ],
+  },
+  {
+    id: "nachlass", cat: "geschichte", depth: 2,
+    q: "Darf man Briefe und Tagebücher berühmter Menschen nach ihrem Tod veröffentlichen, wenn sie das nicht wollten?",
+    ctx: "Ein Schriftsteller verfügt, dass seine unveröffentlichten Texte verbrannt werden. Sein Freund tut es nicht, und die Texte werden weltberühmt.",
+    left: "Wunsch respektieren", right: "Veröffentlichen",
+    persp: [
+      { t: "Der letzte Wille zählt", x: "Wer etwas nicht zeigen wollte, hatte Gründe. Ruhm gibt niemandem das Recht, über die Privatsphäre eines Toten zu bestimmen." },
+      { t: "Manches gehört allen", x: "Große Werke und wichtige Zeugnisse der Geschichte sind ein Schatz für alle. Die Toten erfahren davon nichts, die Lebenden gewinnen viel." },
+    ],
+    twist: { t: "Und eure Chats?", x: "Wenn ihr morgen sterben würdet: Sollten eure Nachrichten und Fotos gelöscht oder aufbewahrt werden? Wer soll das entscheiden?" },
+    facts: [
+      "Franz Kafka bat seinen Freund Max Brod, seine unveröffentlichten Manuskripte zu verbrennen. Brod veröffentlichte sie trotzdem, darunter „Der Process“ und „Das Schloss“.",
+    ],
+  },
+
+  // Moral
+  {
+    id: "wechselgeld", cat: "moral", depth: 1,
+    q: "Die Kassiererin gibt dir 20 € zu viel Wechselgeld zurück. Du merkst es erst draußen. Gehst du zurück?",
+    ctx: "Der Laden ist eine große Kette. Aber vielleicht muss die Kassiererin den Fehlbetrag am Abend ausgleichen.",
+    left: "Behalte es", right: "Sofort zurück",
+    persp: [
+      { t: "Es ist nicht dein Geld", x: "Ein Fehler zu deinen Gunsten bleibt ein Fehler. Und am Ende trifft es womöglich einen Menschen, nicht den Konzern." },
+      { t: "Kein Diebstahl, nur Glück", x: "Du hast nichts falsch gemacht. Bei großen Ketten sind solche Kassendifferenzen eingeplant, und umgekehrt gibt dir auch niemand etwas zurück." },
+    ],
+    twist: { t: "Der Betrag", x: "Und bei 2 €? Bei 200 €? Bei einem kleinen Familienladen statt einer Kette? Ab wann ändert sich eure Antwort?" },
+    facts: null,
+  },
+  {
+    id: "wahrheit-sterbebett", cat: "moral", depth: 3,
+    q: "Sollte man einem sterbenden Menschen eine schmerzhafte Wahrheit verschweigen, um ihn zu schonen?",
+    ctx: "Deine Großmutter fragt kurz vor ihrem Tod, ob ihr Sohn sich mit ihr versöhnen will. Er will es nicht.",
+    left: "Wahrheit sagen", right: "Schonen",
+    persp: [
+      { t: "Ihr letzter Frieden", x: "Die Wahrheit ändert nichts mehr, sie macht nur die letzten Tage schwerer. Was soll eine Wahrheit nützen, die nur noch wehtut?" },
+      { t: "Sie hat ein Recht darauf", x: "Sie fragt, weil sie es wissen will. Wer für sie entscheidet, was sie verkraftet, nimmt sie nicht mehr ernst." },
+    ],
+    third: "Nicht lügen, aber auch nicht alles sagen.",
+    twist: { t: "Ihr selbst", x: "Wenn ihr an ihrer Stelle wärt: Würdet ihr die Wahrheit wissen wollen? Sagt jeder ehrlich ja oder nein." },
+    facts: null,
+    warn: "Abschied und Sterben können gerade sehr nah sein. Der Notausgang ist oben rechts.",
+  },
+
+  // Gerechtigkeit
+  {
+    id: "gruppennote", cat: "gerechtigkeit", depth: 1,
+    q: "Sollten bei einer Gruppenarbeit in der Schule alle dieselbe Note bekommen?",
+    ctx: "Vier Leute, ein Referat. Eine Person hat die Hälfte gemacht, eine fast gar nichts.",
+    left: "Jeder einzeln", right: "Alle gleich",
+    persp: [
+      { t: "Gemeinsam heißt gemeinsam", x: "Gruppenarbeit soll lehren, Verantwortung füreinander zu übernehmen. Wer gleich benotet wird, muss sich gegenseitig mitziehen." },
+      { t: "Jeder verdient seine eigene Note", x: "Wer viel gearbeitet hat, sollte nicht für andere mitbezahlen. Und wer nichts getan hat, sollte sich nicht hinter der Gruppe verstecken können." },
+    ],
+    third: "Eine Gruppennote plus ein Teil für jeden Einzelnen.",
+    twist: { t: "Wer war's?", x: "Jeder erzählt kurz: Wart ihr in Gruppenarbeiten eher die, die alles gemacht haben, oder die, die mitgelaufen sind?" },
+    facts: null,
+    guide: { vars: [
+      { t: "Die Krankheit", x: "Die Person, die fast nichts gemacht hat, war drei Wochen krank. Wer eben für „Jeder einzeln“ war: Soll sie trotzdem eine schlechte Note bekommen?" },
+      { t: "Die Firma", x: "Statt Schule ist es ein Team in einer Firma, das einen großen Auftrag holt. Alle bekommen denselben Bonus. Ist das gerechter oder ungerechter als in der Schule?" },
+    ] },
+  },
+  {
+    id: "selbst-schuld", cat: "gerechtigkeit", depth: 3,
+    q: "Sollte jemand, der seine Krankheit selbst mitverursacht hat, bei einem knappen Spenderorgan nachrangig behandelt werden?",
+    ctx: "Zwei Menschen brauchen dringend eine neue Leber. Eine Person hat jahrelang viel getrunken, die andere ist ohne eigenes Zutun krank geworden. Es gibt nur eine Leber.",
+    left: "Nein, alle gleich", right: "Ja, nachrangig",
+    persp: [
+      { t: "Verantwortung zählt", x: "Wer bewusst Risiken eingegangen ist, kann nicht dieselben Ansprüche stellen wie jemand, den es einfach getroffen hat. Sonst zahlt die Vorsicht der einen für den Leichtsinn der anderen." },
+      { t: "Medizin richtet nicht", x: "Sucht ist eine Krankheit, und wer will entscheiden, was „selbst verschuldet“ ist? Auch Sport, Stress und Armut machen krank. Ärzte sollen helfen, nicht urteilen." },
+    ],
+    twist: { t: "Wo hört Schuld auf?", x: "Rauchen, Übergewicht, Extremsport, ein Unfall mit zu hohem Tempo: Jeder sagt, was davon für ihn „selbst schuld“ wäre und was nicht." },
+    facts: [
+      "In Deutschland werden Spenderorgane über die Vermittlungsstelle Eurotransplant vergeben. Entscheidend sind vor allem Dringlichkeit und Erfolgsaussicht.",
+      "Bei alkoholbedingter Lebererkrankung verlangen die Richtlinien vor einer Transplantation in der Regel eine Zeit ohne Alkohol.",
+    ],
+    warn: "Krankheit und Sucht können für manche ein sehr persönliches Thema sein. Der Notausgang ist oben rechts.",
+    guide: { vars: [
+      { t: "Der Rückfall", x: "Die Person hat schon einmal eine Spenderleber bekommen und danach wieder angefangen zu trinken. Wer eben „alle gleich“ gewählt hat: Gilt das immer noch?" },
+      { t: "Die Erfolgsaussicht", x: "Die Person, die getrunken hat, ist 30 und hat beste Heilungschancen. Die andere ist 70. Was zählt jetzt mehr: Schuld oder Erfolgsaussicht?" },
+    ] },
+  },
+
 
 ];
 
