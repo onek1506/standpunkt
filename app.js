@@ -1,0 +1,1200 @@
+(() => {
+  "use strict";
+
+  const CARDS = window.CARDS, CATS = window.CATEGORIES, DEPTHS = window.DEPTHS, EXITS = window.EXITS;
+  const $app = document.getElementById("app");
+  const $toast = document.getElementById("toast");
+  const KEY = "standpunkt.v1";
+
+  // ---------- Speicher ----------
+  const DEFAULTS = {
+    players: ["Spieler 1", "Spieler 2", "Spieler 3", "Spieler 4"],
+    cats: Object.keys(CATS),
+    depths: [1, 2, 3],
+    played: [],
+    log: [],
+    hideInstall: false,
+    onboarded: false,
+    tips: {},
+    customs: [],
+    knownCats: [],
+  };
+  const store = (() => {
+    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
+    catch (e) { return Object.assign({}, DEFAULTS); }
+  })();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+  // Neue Themen nach einem Update automatisch mit auswählen, entfernte aussortieren
+  (() => {
+    const all = Object.keys(CATS);
+    const fresh = all.filter((k) => !store.knownCats.includes(k));
+    if (!fresh.length) return;
+    store.cats = store.cats.filter((k) => CATS[k]).concat(fresh.filter((k) => !store.cats.includes(k)));
+    store.knownCats = all;
+    save();
+  })();
+
+  // ---------- Zustand ----------
+  const S = {
+    screen: store.onboarded ? "home" : "onboarding", sheet: null, ob: 0, cdTarget: null,
+    card: null, phase: "pre", idx: 0, pre: [], post: [],
+    cur: null, talkStart: 0, talkSec: 0, used: {},
+    session: null, skipped: [], exitQ: null, rating: null,
+    awarded: false, logged: false, again: null,
+    focusCat: null, guideStep: 0, guideMax: 0,
+  };
+
+  // ---------- Laufenden Abend sichern ----------
+  // iOS beendet Web-Apps im Hintergrund gern. Damit Punkte und Runde nicht verloren gehen,
+  // wird der Abend nach jedem Schritt gespeichert und kann bis zu 12 Std. später fortgesetzt werden.
+  const SKEY = "standpunkt.session.v1";
+  const RESUME_MAX = 12 * 3600 * 1000;
+  const AUTO_RESUME = 3 * 60 * 1000; // kurz weg gewesen: direkt weiter, ohne Nachfrage
+  function saveSession() {
+    if (!S.session || S.screen === "home" || S.screen === "onboarding") return;
+    try {
+      localStorage.setItem(SKEY, JSON.stringify({
+        t: Date.now(), players: store.players.slice(), screen: S.screen, cdTarget: S.cdTarget,
+        cardId: S.card && S.card.id, phase: S.phase, idx: S.idx, pre: S.pre, post: S.post,
+        talkSec: S.talkSec, used: S.used, session: S.session, skipped: S.skipped,
+        rating: S.rating, awarded: S.awarded, logged: S.logged, again: S.again,
+        customCard: S.card && S.card.custom ? S.card : null,
+        focusCat: S.focusCat, guideStep: S.guideStep, guideMax: S.guideMax,
+      }));
+    } catch (e) {}
+  }
+  function clearSession() { resumable = null; try { localStorage.removeItem(SKEY); } catch (e) {} }
+  function loadSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SKEY) || "null");
+      if (!s || !s.session || Date.now() - s.t > RESUME_MAX) { localStorage.removeItem(SKEY); return null; }
+      if (s.cardId && !s.customCard && !CARDS.some((c) => c.id === s.cardId)) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  let resumable = null;
+
+  // ---------- Helfer ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1).replace(".", ",");
+  const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const nameOf = (i) => (store.players[i] || "").trim() || `Spieler ${i + 1}`;
+  const n = () => store.players.length;
+  const CUSTOM_CAT = { label: "Eure Frage", color: "#c9bba6" };
+  const cat = (c) => CATS[c.cat] || CUSTOM_CAT;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+  // ---------- Native App (iOS über Capacitor) ----------
+  // In der Web-Version ist das alles inaktiv. In der App ruft es native Funktionen direkt über die Bridge auf.
+  const CAP = window.Capacitor;
+  const isNative = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+  const showLog = !isNative || window.STANDPUNKT_BETA === true; // Testprotokoll nur im Web und in Beta-Builds
+  function callNative(plugin, method, opts) {
+    if (!isNative) return Promise.reject(new Error("web"));
+    try {
+      if (CAP.nativePromise) return CAP.nativePromise(plugin, method, opts || {});
+      const p = CAP.Plugins && CAP.Plugins[plugin];
+      return p && p[method] ? p[method](opts || {}) : Promise.reject(new Error("no plugin"));
+    } catch (e) { return Promise.reject(e); }
+  }
+  function haptic(kind) {
+    if (!isNative) return;
+    const call = kind === "success" ? ["notification", { type: "SUCCESS" }]
+      : ["impact", { style: kind === "tap" ? "MEDIUM" : "LIGHT" }];
+    callNative("Haptics", call[0], call[1]).catch(() => {});
+  }
+  const canShare = isNative || typeof navigator.share === "function";
+
+  let toastT;
+  function toast(msg) {
+    $toast.textContent = msg;
+    $toast.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => $toast.classList.remove("show"), 2200);
+  }
+
+  // ---------- Kartenauswahl ----------
+  function drawCard(light) {
+    // Themenabend: nur ein Thema, dafür alle Tiefen
+    const inFilter = S.focusCat ? CARDS.filter((c) => c.cat === S.focusCat)
+      : CARDS.filter((c) => store.cats.includes(c.cat) && store.depths.includes(c.depth));
+    if (!inFilter.length) { toast("Keine Karten für diese Auswahl"); return null; }
+    let pool = inFilter.filter((c) => !store.played.includes(c.id) && !S.skipped.includes(c.id) && c !== S.card);
+    if (!pool.length) {
+      // Alle in dieser Auswahl gespielt: Stapel neu mischen
+      store.played = store.played.filter((id) => !inFilter.some((c) => c.id === id));
+      S.skipped = [];
+      save();
+      pool = inFilter.filter((c) => c !== S.card);
+      if (!pool.length) pool = inFilter;
+      toast("Alle Karten durch – Stapel neu gemischt");
+    }
+    // Erste Karte des Abends: möglichst leicht einsteigen
+    // Sanft steigern: 1. Karte leicht, 2. Karte höchstens mittel
+    if (S.session && S.session.rounds < 2) {
+      const max = S.session.rounds === 0 ? 1 : 2;
+      const easy = pool.filter((c) => c.depth <= max);
+      if (easy.length) pool = easy;
+    }
+    // Notausgang: lieber etwas Leichtes
+    if (light) {
+      let easy = pool.filter((c) => c.depth === 1);
+      // Im Themenabend notfalls auf ein leichtes anderes Thema ausweichen: Notausgang heißt Luft holen
+      if (!easy.length) easy = CARDS.filter((c) => c.depth === 1 && c.cat !== "gerechtigkeit" && !store.played.includes(c.id) && !S.skipped.includes(c.id));
+      if (easy.length) pool = easy;
+    }
+    return pick(pool);
+  }
+
+  function setCard(c) {
+    Object.assign(S, { card: c, phase: "pre", idx: 0, pre: [], post: [], used: {}, rating: null, awarded: false, logged: false, talkSec: 0, guideStep: 0, guideMax: 0 });
+    S.screen = "card";
+  }
+
+  function newCard(light) {
+    const c = drawCard(light);
+    if (!c) return false;
+    setCard(c);
+    return true;
+  }
+
+  // ---------- Eigene Frage ----------
+  const GENERIC_TWISTS = [
+    { t: "Steel-Man", x: "Die Seite mit weniger Stimmen formuliert ihr Argument nicht selbst, das macht jemand von der Gegenseite. Die Minderheit entscheidet, ob es gut genug war." },
+    { t: "Spiegel-Regel", x: "Bevor du dein Argument bringst, fasst du in einem Satz zusammen, was die Person vor dir gesagt hat. Erst nach ihrem „Ja, genau“ redest du weiter." },
+    { t: "Fakten oder Werte?", x: "Stopp. Streitet ihr gerade darüber, was stimmt, oder darüber, was wichtig ist? Jeder sagt, was für ihn am Ende den Ausschlag gibt." },
+    { t: "„Ich würde umdenken, wenn …“", x: "Jeder vervollständigt den Satz: „Ich würde meine Meinung ändern, wenn …“. Die anderen dürfen nur nachfragen, nicht widersprechen." },
+    { t: "Die Gegenseite in 30 Sekunden", x: "Jeder hält ein 30-Sekunden-Plädoyer für die Seite, auf der er nicht steht. Danach: Welches Argument war am stärksten?" },
+  ];
+  const EXAMPLES = [
+    { q: "Sollte man zum Geburtstag Wunschlisten verschicken?", l: "Unromantisch", r: "Praktisch" },
+    { q: "Sollte man seinen Ex zur Hochzeit einladen dürfen?", l: "Niemals", r: "Warum nicht" },
+    { q: "Ist Social Media insgesamt gut für uns?", l: "Schadet", r: "Hilft" },
+    { q: "Sollte man im Urlaub komplett offline sein?", l: "Unnötig", r: "Unbedingt" },
+  ];
+  function buildCustomCard(d) {
+    const raw = { q: d.q.trim(), l: d.l.trim() || "Dagegen", r: d.r.trim() || "Dafür", ctx: d.ctx.trim() };
+    return {
+      id: "eigene-" + Date.now(), custom: true, cat: "eigene", depth: 0, raw,
+      q: esc(raw.q), ctx: esc(raw.ctx), left: esc(raw.l), right: esc(raw.r),
+      persp: null, twist: pick(GENERIC_TWISTS), facts: null,
+    };
+  }
+
+  function resumeSession() {
+    const s = resumable;
+    if (!s) return;
+    store.players = s.players; save();
+    Object.assign(S, {
+      sheet: null, cdTarget: s.cdTarget, card: s.customCard || CARDS.find((c) => c.id === s.cardId) || null,
+      phase: s.phase, idx: s.idx, pre: s.pre || [], post: s.post || [], talkSec: s.talkSec || 0,
+      used: s.used || {}, session: s.session, skipped: s.skipped || [], rating: s.rating,
+      awarded: s.awarded, logged: s.logged, again: s.again,
+      focusCat: s.focusCat || null, guideStep: s.guideStep || 0, guideMax: s.guideMax || 0,
+    });
+    let scr = s.screen;
+    if (scr === "input") scr = "handoff";          // Eingabe nie offen wiederherstellen: erst wieder „Ich bin …“
+    if (scr === "countdown") scr = s.cdTarget;
+    if (scr === "custom") scr = "card";
+    if (!S.card && scr !== "score") scr = "score";
+    if (scr === "talk") S.talkStart = Date.now() - S.talkSec * 1000;
+    S.screen = scr;
+    resumable = null;
+  }
+
+  function startEvening(focus) {
+    resumable = null;
+    S.focusCat = CATS[focus] ? focus : null;
+    S.session ={ rounds: 0, points: store.players.map(() => 0), talkSec: 0, started: Date.now() };
+    S.skipped = [];
+    S.again = null;
+    if (!newCard()) S.session = null;
+    render();
+  }
+
+  // ---------- Auswertung ----------
+  function closest() {
+    const a = avg(S.pre.map((p) => p.pos));
+    let best = Infinity, who = [];
+    S.pre.forEach((p, i) => {
+      const d = Math.abs(p.guess - a);
+      if (d < best - 1e-9) { best = d; who = [i]; }
+      else if (Math.abs(d - best) < 1e-9) who.push(i);
+    });
+    return { a, who, best };
+  }
+
+  function logRound() {
+    if (S.logged) return;
+    S.logged = true;
+    if (!S.card.custom) store.played.push(S.card.id);
+    store.log.push({
+      t: Date.now(), id: S.card.id, n: n(), ...(S.card.custom ? { custom: S.card.raw } : {}),
+      pre: S.pre.map((p) => p.pos), guess: S.pre.map((p) => p.guess),
+      post: S.post.slice(), talk: S.talkSec, used: Object.keys(S.used), rating: null,
+      ...(S.card.guide ? { guide: S.used.guide ? S.guideMax + 1 : 0 } : {}),
+    });
+    S.session.rounds++;
+    S.session.talkSec += S.talkSec;
+    save();
+  }
+
+  // ---------- Bausteine ----------
+  function topbar(step) {
+    const labels = ["Frage", "Einordnen", "Reden", "Auflösung"];
+    const dots = labels.map((l, i) => `<i class="${i < step ? "done" : i === step ? "on" : ""}" title="${l}"></i>`).join("");
+    return `<div class="top">
+      <button class="icon-btn" data-a="quit" aria-label="Runde verlassen">✕</button>
+      <div class="steps-wrap" aria-label="Schritt ${step + 1} von 4: ${labels[step]}"><div class="steps">${dots}</div><span class="step-label">${labels[step]}</span></div>
+      <button class="pill-btn" data-a="sheet" data-v="exit">Notausgang</button>
+    </div>`;
+  }
+
+  function depthDots(d) {
+    return `<span class="depth" aria-label="Tiefe ${DEPTHS[d]}">${[1, 2, 3].map((i) => `<i class="${i <= d ? "on" : ""}"></i>`).join("")}</span>`;
+  }
+
+  function cardHTML(c) {
+    return `<article class="card" style="--cat:${cat(c).color}">
+      <div class="card-meta"><span class="dot"></span>${cat(c).label}${c.guide ? `<span class="badge">Leitfaden</span>` : ""}${c.depth ? depthDots(c.depth) : ""}</div>
+      <h1 class="q${c.q.length > 110 ? " long" : ""}">${c.q}</h1>
+      ${c.ctx ? `<p class="ctx">${c.ctx}</p>` : ""}
+      <div class="poles-card"><span>0 · ${c.left}</span><span>${c.right} · 10</span></div>
+      ${c.warn ? `<div class="warn">${c.warn}</div>` : ""}
+    </article>`;
+  }
+
+  function scaleHTML(values, { a, ghost, ghostA, short } = {}) {
+    const counts = {};
+    const ticks = [0, 2, 4, 6, 8, 10].map((t) => `<span class="tick" style="left:${t * 10}%">${t}</span>`).join("");
+    const pts = values.map((v, i) => {
+      const k = (counts[v] = (counts[v] || 0) + 1) - 1;
+      return `<span class="pt" style="left:${v * 10}%;bottom:${30 + k * 18}px;animation-delay:${0.1 + i * 0.09}s"></span>`;
+    }).join("");
+    const gCounts = {};
+    const gpts = (ghost || []).map((v) => {
+      const k = (gCounts[v] = (gCounts[v] || 0) + 1) - 1;
+      return `<span class="pt ghost" style="left:${v * 10}%;bottom:${30 + k * 18}px"></span>`;
+    }).join("");
+    const gAvg = ghostA != null ? `<span class="avg ghost" style="left:${ghostA * 10}%"></span>` : "";
+    const mAvg = a != null ? `<span class="avg" style="left:${a * 10}%"><b>Ø ${fmt(a)}</b></span>` : "";
+    return `<div class="scale${short ? " short" : ""}"><span class="axis"></span>${ticks}${gAvg}${mAvg}${gpts}${pts}</div>
+      <div class="scale-poles"><span>${S.card.left}</span><span>${S.card.right}</span></div>`;
+  }
+
+  function sliderHTML(k, label, sub, step, value, touched) {
+    return `<div class="slider-block">
+      <div class="sl-head">
+        <span class="sl-label">${label}${sub ? `<small>${sub}</small>` : ""}</span>
+        <span class="sl-val ${touched ? "" : "q-mark"}" id="v-${k}">${touched ? fmt(value).replace(",0", "") : "?"}</span>
+      </div>
+      <input type="range" class="range ${touched ? "" : "untouched"}" min="0" max="10" step="${step}" value="${value}" data-k="${k}" aria-label="${label}">
+      <div class="poles"><span>${S.card.left}</span><span>${S.card.right}</span></div>
+    </div>`;
+  }
+
+  // Einmalige Hinweise beim ersten Mal
+  function tip(key, text) {
+    if (store.tips[key]) return "";
+    return `<div class="tip"><span class="tip-i" aria-hidden="true">i</span><p>${text}</p><button data-a="dismissTip" data-v="${key}">OK</button></div>`;
+  }
+
+  // ---------- Gesprächsleitfaden (Gerechtigkeit) ----------
+  // Methode: konkreter Fall → Gründe → Prinzip → Fall abwandeln → Prinzip prüfen → was den Ausschlag gibt.
+  // Ziel ist nicht Einigung, sondern zu verstehen, warum man so urteilt.
+  function guideSteps(c) {
+    const [v1, v2] = c.guide.vars;
+    return [
+      { k: "So geht's", t: "Vom Fall zum Prinzip, und zurück.",
+        h: `<p>Eine Person liest jeden Schritt laut vor. Ihr müsst euch nicht einigen. Es geht darum herauszufinden, <em>warum</em> ihr so urteilt, und ob euer Grund auch hält, wenn sich der Fall ändert.</p>
+          <ol class="g-map"><li>Gründe hören</li><li>Ein Prinzip daraus machen</li><li>Den Fall zweimal drehen</li><li>Was den Ausschlag gibt</li></ol>` },
+      { k: "Schritt 1 · Gründe", t: "Wer steht am Rand?",
+        h: `<p>Je eine Person, die eher bei <b class="pl">„${c.left}“</b> und eine, die eher bei <b class="pr">„${c.right}“</b> steht, nennt ihren wichtigsten Grund. Nur einen, in einem Satz.</p>
+          <p class="g-rule">Alle anderen hören zu und dürfen nur nachfragen, nicht widersprechen.</p>` },
+      { k: "Schritt 2 · Prinzip", t: "Macht eine Regel daraus.",
+        h: `<p>Formuliert jeden Grund als Regel, die nicht nur hier gilt:</p>
+          <p class="g-quote">„Es ist richtig, … zu tun, weil …“</p>
+          <p class="g-rule">Würde die Person diese Regel auch in anderen Fällen unterschreiben? Fällt jemandem ein Fall ein, in dem sie schiefgeht?</p>` },
+      { k: "Schritt 3 · Der Fall dreht sich", t: v1.t,
+        h: `<p class="g-case">${v1.x}</p><p class="g-rule">Wer würde jetzt anders entscheiden? Kurz Hand hoch, wer mag. Was genau ist anders als beim ursprünglichen Fall?</p>` },
+      { k: "Schritt 4 · Noch ein Dreh", t: v2.t,
+        h: `<p class="g-case">${v2.x}</p><p class="g-rule">Passen eure Regeln aus Schritt 2 noch? Wenn nicht: Was müsste man an der Regel ändern?</p>` },
+      { k: "Schritt 5 · Was zählt?", t: "Welche Brille gibt den Ausschlag?",
+        h: `<div class="lens"><b>Folgen</b><span>Was führt zum besten Ergebnis für alle Betroffenen?</span></div>
+          <div class="lens"><b>Rechte &amp; Freiheit</b><span>Was darf man niemandem antun, egal was es bringt? Hat jeder zugestimmt?</span></div>
+          <div class="lens"><b>Sinn &amp; Verdienst</b><span>Worum geht es bei der Sache eigentlich, und was haben die Beteiligten verdient?</span></div>
+          <p class="g-rule">Jeder sagt kurz, welche Brille bei ihm am stärksten war. Oft ist das der eigentliche Grund für den Streit.</p>` },
+      { k: "Zum Schluss", t: "Uneinig, aber klüger.",
+        h: `<p>Niemand muss überzeugt sein. Jeder nennt ein Argument der Gegenseite, das er ab heute ernster nimmt.</p>
+          <p class="g-rule">Danach ordnet ihr euch noch einmal ein. Mal sehen, ob sich etwas bewegt hat.</p>` },
+    ];
+  }
+  const GUIDE_LEN = 7;
+
+  // ---------- Onboarding ----------
+  const OB_LAST = 3;
+  const obVisuals = {
+    cards: `<div class="v-cards" aria-hidden="true">
+        <div class="mini-card c1"></div><div class="mini-card c2"></div>
+        <div class="mini-card c3"><span class="mc-meta">Alltag</span><b>Sollte Trinkgeld abgeschafft werden?</b><span class="mc-poles"><i>0</i><i>10</i></span></div>
+      </div>`,
+    scale: `<div class="v-scale" aria-hidden="true"><div class="scale">
+        <span class="axis"></span>
+        ${[0, 5, 10].map((t) => `<span class="tick" style="left:${t * 10}%">${t}</span>`).join("")}
+        <span class="avg" style="left:56%"><b>Ø 5,6</b></span>
+        <span class="guess" style="left:62%"><b>dein Tipp</b></span>
+        ${[2, 4, 7, 9, 6].map((v, i) => `<span class="pt" style="left:${v * 10}%;bottom:30px;animation-delay:${0.2 + i * 0.15}s"></span>`).join("")}
+      </div><div class="scale-poles"><span>dagegen</span><span>dafür</span></div></div>`,
+    talk: `<div class="v-talk" aria-hidden="true">
+        <div class="bubble b1">Aber was ist mit …</div>
+        <div class="bubble b2">Okay, guter Punkt.</div>
+        <div class="bubble b3">Ich seh's anders.</div>
+        <div class="phone-down"></div>
+      </div>`,
+  };
+
+  function obGo(i) {
+    S.ob = Math.max(0, Math.min(OB_LAST, i));
+    const track = document.querySelector(".ob-track");
+    if (!track) return;
+    track.style.transform = `translateX(${-S.ob * 100}%)`;
+    document.querySelectorAll(".ob-slide").forEach((s, k) => { s.classList.toggle("active", k === S.ob); s.setAttribute("aria-hidden", k !== S.ob); });
+    document.querySelectorAll(".ob-dots i").forEach((d, k) => d.classList.toggle("on", k === S.ob));
+    const btn = document.getElementById("ob-next");
+    btn.textContent = S.ob === OB_LAST ? (resumable ? "Fertig" : "Erste Karte ziehen") : "Weiter";
+    btn.dataset.a = S.ob === OB_LAST ? (resumable ? "obClose" : "obStart") : "obNext";
+    document.getElementById("ob-skip").style.visibility = S.ob === OB_LAST ? "hidden" : "visible";
+  }
+
+  function bindOnboardingSwipe() {
+    const vp = document.querySelector(".ob-viewport");
+    if (!vp) return;
+    let x0 = null, y0 = 0;
+    vp.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; });
+    vp.addEventListener("pointerup", (e) => {
+      if (x0 == null) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) obGo(S.ob + (dx < 0 ? 1 : -1));
+    });
+  }
+
+  // ---------- Screens ----------
+  const screens = {
+    onboarding() {
+      const slides = [
+        { v: obVisuals.cards, t: "Eine Frage.<br>Eure Runde.", x: "Standpunkt bringt euch über Themen ins Gespräch, bei denen man selten weiß, wo die anderen stehen. Ein Handy reicht, es geht reihum." },
+        { v: obVisuals.scale, t: "Verdeckt einordnen.<br>Den Tisch schätzen.", x: "Jeder setzt sich geheim auf 0 bis 10 und tippt, wo der Durchschnitt landet. Wer am nächsten dran ist, holt den Punkt." },
+        { v: obVisuals.talk, t: "Handy weg.<br>Redet.", x: "Danach ordnet ihr euch nochmal ein und seht, ob sich etwas bewegt hat. Wird es zu hitzig, gibt es den Notausgang." },
+      ];
+      const names = store.players.map((_, i) => `<span>${esc(nameOf(i))}</span>`).join("");
+      const setup = `<div class="ob-slide ob-setup ${S.ob === OB_LAST ? "active" : ""}">
+          <h1 class="ob-title">Wie viele<br>seid ihr?</h1>
+          <p class="ob-text">Das Handy geht in dieser Reihenfolge reihum. Namen sind optional, machen die Punktewertung aber schöner.</p>
+          <div class="stepper big">
+            <button data-a="players" data-v="-1" aria-label="Weniger Spieler">−</button>
+            <span class="val">${n()}</span>
+            <button data-a="players" data-v="1" aria-label="Mehr Spieler">+</button>
+          </div>
+          <div class="names" style="justify-content:center">${names}<button data-a="sheet" data-v="names">Namen eintragen</button></div>
+        </div>`;
+      const all = slides.map((s, i) => `<div class="ob-slide ${i === S.ob ? "active" : ""}" aria-hidden="${i !== S.ob}">
+          <div class="ob-visual">${s.v}</div>
+          <h1 class="ob-title">${s.t}</h1>
+          <p class="ob-text">${s.x}</p>
+        </div>`).join("") + setup;
+      const last = S.ob === OB_LAST;
+      return `<section class="screen ob">
+        <div class="top">
+          ${store.onboarded ? `<button class="icon-btn" data-a="obClose" aria-label="Schließen">✕</button>` : `<span></span>`}
+          <button class="pill-btn" id="ob-skip" data-a="obSkip" style="visibility:${last ? "hidden" : "visible"}">Überspringen</button>
+        </div>
+        <div class="ob-viewport"><div class="ob-track" style="transform:translateX(${-S.ob * 100}%)">${all}</div></div>
+        <div class="ob-dots" aria-hidden="true">${[0, 1, 2, 3].map((k) => `<i class="${k === S.ob ? "on" : ""}"></i>`).join("")}</div>
+        <div class="actions">
+          <button class="btn btn-primary" id="ob-next" data-a="${last ? (resumable ? "obClose" : "obStart") : "obNext"}">${last ? (resumable ? "Fertig" : "Erste Karte ziehen") : "Weiter"}</button>
+        </div>
+      </section>`;
+    },
+
+    countdown() {
+      return `<section class="screen">
+        <div class="center-stack">
+          <div class="cd" id="cd">3</div>
+          <p class="lede">${S.cdTarget === "final" ? "Hat sich etwas bewegt?" : "Gleich seht ihr, wo der Tisch steht."}</p>
+        </div>
+      </section>`;
+    },
+
+    home() {
+      const names = store.players.map((_, i) => `<span>${esc(nameOf(i))}</span>`).join("");
+      const avail = CARDS.filter((c) => store.cats.includes(c.cat) && store.depths.includes(c.depth));
+      const fresh = avail.filter((c) => !store.played.includes(c.id)).length;
+      const selCats = Object.keys(CATS).filter((k) => store.cats.includes(k));
+      const allCats = selCats.length === Object.keys(CATS).length;
+      const catTxt = allCats ? "Alle Themen" : !selCats.length ? "Kein Thema" : selCats.length <= 2 ? selCats.map((k) => CATS[k].label).join(" & ") : `${selCats.length} Themen`;
+      const depTxt = store.depths.length === 3 ? "alle Tiefen" : !store.depths.length ? "keine Tiefe" : [1, 2, 3].filter((d) => store.depths.includes(d)).map((d) => DEPTHS[d]).join(", ");
+      const deckRow = `<button class="deck-row" data-a="sheet" data-v="deck">
+          <span class="deck-dots" aria-hidden="true">${selCats.map((k) => `<i style="background:${CATS[k].color}"></i>`).join("")}</span>
+          <span class="deck-txt"><b>${catTxt} · ${depTxt}</b><small>${avail.length ? `${avail.length} Karten, davon ${fresh} ungespielt` : "Wähle mindestens ein Thema und eine Tiefe"}</small></span>
+          <span class="deck-edit">Ändern</span>
+        </button>`;
+      const G = CATS.gerechtigkeit;
+      const feature = G ? `<button class="feature" style="--c:${G.color}" data-a="focusPlay" data-v="gerechtigkeit">
+          <span class="feat-top"><span class="feat-badge">Themenabend</span><span class="feat-n">${CARDS.filter((c) => c.cat === "gerechtigkeit").length} Fälle</span></span>
+          <b>Knifflige Fälle</b>
+          <small>Was ist gerecht? Gedankenexperimente mit Gesprächsleitfaden: vom Fall zum Prinzip, und zurück.</small>
+          <span class="feat-cta">Nur dieses Thema spielen <span aria-hidden="true">›</span></span>
+        </button>` : "";
+      const install = isIOS && !isNative && !isStandalone && !store.hideInstall
+        ? `<div class="banner"><div>📲 <b>Wie eine App nutzen:</b> Teilen-Symbol → „Zum Home-Bildschirm“.</div><button data-a="hideInstall" aria-label="Ausblenden">×</button></div>` : "";
+      const R = resumable;
+      let resumeCard = "";
+      if (R) {
+        const mins = Math.round((Date.now() - R.t) / 60000);
+        const ago = mins < 1 ? "gerade eben" : mins < 60 ? `vor ${mins} Min.` : `vor ${Math.round(mins / 60)} Std.`;
+        const where = { card: "bei der Frage", handoff: "beim Einordnen", input: "beim Einordnen", ready: "kurz vor der Auflösung", countdown: "kurz vor der Auflösung", reveal: "bei der Auflösung", talk: "mitten im Gespräch", final: "beim Ergebnis", score: "bei der Abendwertung" }[R.screen] || "";
+        const card = R.customCard || (R.cardId && CARDS.find((c) => c.id === R.cardId));
+        const pts = R.session.points || [];
+        const best = Math.max(0, ...pts);
+        const leaders = best > 0 ? pts.map((v, i) => (v === best ? i : -1)).filter((i) => i >= 0).map((i) => esc((R.players[i] || "").trim() || `Spieler ${i + 1}`)) : [];
+        const r = R.session.rounds;
+        resumeCard = `<div class="resume">
+          <div class="resume-head"><span class="live-dot"></span>Euer Abend läuft noch</div>
+          ${card && R.screen !== "score" ? `<p class="resume-q">${card.q}</p>` : ""}
+          <p class="resume-meta">${where ? `Ihr wart ${where} · ` : ""}${ago}</p>
+          <div class="resume-stats">
+            <span><b>${r}</b> ${r === 1 ? "Karte" : "Karten"} gespielt</span>
+            <span><b>${R.players.length}</b> Spieler</span>
+            ${R.focusCat && CATS[R.focusCat] ? `<span>Themenabend: <b>${CATS[R.focusCat].label}</b></span>` : ""}
+            ${leaders.length ? `<span>vorne: <b>${leaders.join(" & ")}</b></span>` : ""}
+          </div>
+        </div>`;
+      }
+      return `<section class="screen">
+        <div class="hero">
+          <h1 class="brand">Stand<span>punkt</span></h1>
+          <p class="tagline">Das Gesprächsspiel für eure Runde. Ein Handy reicht.</p>
+        </div>
+        ${R ? resumeCard : `<div class="how">
+          <div><b>Verdeckt</b>einordnen & schätzen</div>
+          <div><b>Auflösen</b>und überrascht sein</div>
+          <div><b>Reden</b>Handy weg</div>
+        </div>`}
+        ${install}
+        <div class="section">
+          <h2>Wer spielt?</h2>
+          <div class="stepper">
+            <button data-a="players" data-v="-1" aria-label="Weniger Spieler">−</button>
+            <span class="val">${n()} Spieler</span>
+            <button data-a="players" data-v="1" aria-label="Mehr Spieler">+</button>
+          </div>
+          <div class="names">${names}<button data-a="sheet" data-v="names">Namen ändern</button></div>
+          ${n() < 3 ? `<p class="small muted" style="margin:8px 2px 0">Ab 3 Personen bleibt die Einordnung anonym.</p>` : ""}
+        </div>
+        <div class="section"><h2>Kartenstapel</h2>${deckRow}</div>
+        ${R ? "" : feature}
+        <button class="own-entry" data-a="openCustom">
+          <span class="own-icon" aria-hidden="true">?</span>
+          <span><b>Eigene Frage stellen</b><small>Ihr habt ein Thema? Spielt es mit derselben Mechanik.</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <div class="foot-links">
+          <button data-a="replayOnboarding">So geht's</button>
+          ${showLog ? `<button data-a="sheet" data-v="log">Testprotokoll</button>` : ""}
+        </div>
+        <div class="grow"></div>
+        <div class="sticky-cta">
+          ${R ? `<button class="btn btn-primary" data-a="resume">Weiterspielen</button>
+          <button class="btn btn-ghost" data-a="discardSession" ${avail.length ? "" : "disabled"}>Neuen Abend starten</button>`
+          : `<button class="btn btn-primary" data-a="start" ${avail.length ? "" : "disabled"}>Runde starten</button>`}
+        </div>
+      </section>`;
+    },
+
+    card() {
+      return `<section class="screen">
+        ${topbar(0)}
+        ${cardHTML(S.card)}
+        <p class="hint">${S.card.custom ? "Eure eigene Frage. Lest sie laut vor." : "Lest die Frage laut vor. Nicht euer Thema? Karte zur Seite wischen."}</p>
+        <div class="grow"></div>
+        <div class="actions">
+          <button class="btn btn-primary" data-a="beginVote">Verdeckt einordnen</button>
+          <div class="btn-row">
+            <button class="btn btn-ghost" data-a="skip">${S.card.custom ? "Karte ziehen" : "Andere Karte"}</button>
+            <button class="btn btn-ghost" data-a="openCustom">${S.card.custom ? "Bearbeiten" : "Eigene Frage"}</button>
+          </div>
+        </div>
+      </section>`;
+    },
+
+    custom() {
+      const d = S.draft;
+      const editing = S.card && S.card.custom && S.customBack === "card";
+      const ex = EXAMPLES.map((e, i) => `<button class="chip" data-a="fillExample" data-v="${i}">${esc(e.q)}</button>`).join("");
+      const recent = (store.customs || []).filter((c) => c.q !== d.q).slice(0, 4);
+      const rec = recent.map((c, i) => `<button class="chip" data-a="useRecent" data-v="${store.customs.indexOf(c)}">${esc(c.q)}</button>`).join("");
+      const ok = d.q.trim().length >= 8;
+      return `<section class="screen custom">
+        <div class="top">
+          <button class="icon-btn" data-a="closeCustom" aria-label="Zurück">‹</button>
+          <span class="top-title">${editing ? "Frage bearbeiten" : "Eigene Frage"}</span>
+          <span style="width:40px"></span>
+        </div>
+        <label class="field">
+          <span class="field-label">Eure Frage</span>
+          <textarea id="f-q" data-f="q" rows="3" maxlength="140" placeholder="z. B. Ist Pünktlichkeit überbewertet?" enterkeyhint="done">${esc(d.q)}</textarea>
+          <span class="field-hint">Am besten eine Frage, bei der man sich zwischen zwei Polen einordnen kann. <span id="q-count">${d.q.length}</span>/140</span>
+        </label>
+        <div class="field">
+          <span class="field-label">Skala</span>
+          <div class="poles-edit">
+            <label><i>0</i><input id="f-l" data-f="l" maxlength="18" placeholder="Dagegen" value="${esc(d.l)}" enterkeyhint="next"></label>
+            <label><i>10</i><input id="f-r" data-f="r" maxlength="18" placeholder="Dafür" value="${esc(d.r)}" enterkeyhint="next"></label>
+          </div>
+        </div>
+        <label class="field">
+          <span class="field-label">Kontext <em>optional</em></span>
+          <textarea id="f-ctx" data-f="ctx" rows="2" maxlength="180" placeholder="Ein, zwei Sätze, damit alle vom Gleichen reden." enterkeyhint="done">${esc(d.ctx)}</textarea>
+        </label>
+        ${!d.q ? `<div class="section"><h2>${rec ? "Zuletzt gestellt" : "Ideen zum Loslegen"}</h2><div class="chips stack">${rec || ex}</div></div>` : ""}
+        <div class="grow"></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="play-custom" data-a="playCustom" ${ok ? "" : "disabled"}>${editing ? "Übernehmen" : "Frage spielen"}</button>
+        </div>
+      </section>`;
+    },
+
+    handoff() {
+      const total = n();
+      return `<section class="screen">
+        <div class="top"><button class="icon-btn" data-a="quit" aria-label="Runde verlassen">✕</button></div>
+        <div class="handoff">
+          <div class="eyes">🙈</div>
+          <div class="count">${S.phase === "pre" ? "Einordnen" : "Nochmal einordnen"} · ${S.idx + 1} von ${total}</div>
+          <div class="who">${esc(nameOf(S.idx))}</div>
+          <div class="sub">Handy nehmen. Alle anderen schauen weg.</div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" data-a="iam">Ich bin ${esc(nameOf(S.idx))}</button>
+        </div>
+      </section>`;
+    },
+
+    input() {
+      const c = S.cur;
+      const pre = S.phase === "pre";
+      const ready = pre ? c.tp && c.tg : c.tp;
+      const prev = !pre ? `<p class="prev">Vorhin hast du ${S.pre[S.idx].pos} gewählt. Bleiben ist völlig okay.</p>` : "";
+      return `<section class="screen">
+        <div class="who-tag">${esc(nameOf(S.idx))} · nur für dich</div>
+        <p class="q-mini">${S.card.q}</p>
+        ${sliderHTML("pos", pre ? "Wo stehst du?" : "Wo stehst du jetzt?", "", 1, c.pos, c.tp)}
+        ${prev}
+        ${pre ? sliderHTML("guess", "Wo landet der Schnitt aller?", "Du zählst mit. Wer am nächsten dran ist, bekommt einen Punkt.", 0.5, c.guess, c.tg) : ""}
+        <div class="grow"></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="submit" data-a="submit" ${ready ? "" : "disabled"}>Verdecken & weitergeben</button>
+        </div>
+      </section>`;
+    },
+
+    ready() {
+      const final = S.phase === "post";
+      return `<section class="screen">
+        ${topbar(final ? 3 : 1)}
+        <div class="center-stack">
+          <div style="font-size:54px;margin-bottom:14px">${final ? "🔁" : "🥁"}</div>
+          <h1 class="big-msg">Alle haben ${final ? "nochmal " : ""}gewählt.</h1>
+          <p class="lede">Legt das Handy in die Mitte, damit alle es sehen.</p>
+        </div>
+        <div class="actions"><button class="btn btn-primary" data-a="${final ? "showFinal" : "showReveal"}">Auflösen</button></div>
+      </section>`;
+    },
+
+    reveal() {
+      const vals = S.pre.map((p) => p.pos);
+      const { a, who } = closest();
+      if (!S.awarded) { who.forEach((i) => S.session.points[i]++); S.awarded = true; }
+      const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo;
+      const head = span >= 6 ? "Ihr liegt weit auseinander. Perfekter Stoff."
+        : span <= 2 ? "Ziemlich einig. Wer findet trotzdem ein Haar in der Suppe?"
+        : "Unterschiedlich genug für ein gutes Gespräch.";
+      const lean = a < 4 ? `Der Tisch tendiert zu „${S.card.left}“.` : a > 6 ? `Der Tisch tendiert zu „${S.card.right}“.` : "Der Tisch steht ungefähr in der Mitte.";
+      const wNames = who.map(nameOf).map(esc).join(" & ");
+      const wGuess = who.length === 1 ? ` · geschätzt ${fmt(S.pre[who[0]].guess)}` : "";
+      return `<section class="screen">
+        ${topbar(1)}
+        <h1 class="result-head">${head}</h1>
+        <p class="lede">${lean}</p>
+        <div class="scale-wrap">${scaleHTML(vals, { a })}</div>
+        <div class="stat-row">
+          <div class="stat"><b>${lo}–${hi}</b><span>Spannweite</span></div>
+          <div class="stat"><b>${fmt(a)}</b><span>Durchschnitt</span></div>
+        </div>
+        <div class="winner"><span class="e">🎯</span><div><b>${wNames} ${who.length > 1 ? "lagen" : "lag"} am nächsten</b><span>+1 Punkt${wGuess}</span></div></div>
+        ${tip("reveal", "Ihr seht nur Punkte, keine Namen. Wer mag, verrät selbst, wo er steht.")}
+        <div class="grow"></div>
+        <div class="actions"><button class="btn btn-primary" data-a="talk">Jetzt reden</button></div>
+      </section>`;
+    },
+
+    talk() {
+      const c = S.card;
+      const h = (k, e, l, dis) => `<button class="helper ${S.used[k] ? "used" : ""}" data-a="sheet" data-v="${k}" ${dis ? "disabled" : ""}><span class="e">${e}</span>${l}</button>`;
+      return `<section class="screen talk">
+        ${topbar(2)}
+        <p class="q-mini">${c.q}</p>
+        <div class="talk-center">
+          <h1 class="big-msg">Handy weg.<br>Redet.</h1>
+          <p class="lede">Wer mag anfangen? Am besten jemand vom Rand der Skala.</p>
+          <div class="timer" id="timer">${mmss(S.talkSec)}</div>
+        </div>
+        ${c.guide
+          ? tip("guide", "Diese Karte hat einen Leitfaden. Eine Person liest Schritt für Schritt vor, der Rest diskutiert. Ihr könnt jederzeit aussteigen.")
+          : tip("talk", "Die Karten unten sind Nachschub, kein Pflichtprogramm. Zieht sie nur, wenn das Gespräch stockt oder einseitig wird.")}
+        ${c.guide ? `<button class="guide-btn ${S.used.guide ? "used" : ""}" data-a="openGuide">
+            <span class="g-ic" aria-hidden="true">🧭</span>
+            <span><b>Gesprächsleitfaden</b><small>${S.guideStep > 0 ? `Weiter bei Schritt ${S.guideStep + 1} von ${GUIDE_LEN}` : `${GUIDE_LEN} kurze Schritte · eine Person liest vor`}</small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>`
+          : store.tips.talk ? `<div class="helpers-title">Stockt es oder wird es einseitig? Holt euch Nachschub:</div>` : ""}
+        <div class="helpers">
+          ${h("persp", "⚖️", "Perspektiven")}
+          ${h("twist", "🃏", "Twist-Karte")}
+          ${c.facts ? h("facts", "📌", "Fakten") : ""}
+        </div>
+        <div class="actions"><button class="btn btn-primary" data-a="beginPost">Nochmal einordnen</button></div>
+      </section>`;
+    },
+
+    final() {
+      logRound();
+      const pre = S.pre.map((p) => p.pos), post = S.post;
+      const a1 = avg(pre), a2 = avg(post), d = a2 - a1;
+      const moved = post.filter((v, i) => v !== pre[i]).length;
+      const span1 = Math.max(...pre) - Math.min(...pre), span2 = Math.max(...post) - Math.min(...post);
+      let head;
+      if (moved === 0) head = "Keiner hat sich bewegt. Aber versteht ihr die andere Seite jetzt besser?";
+      else if (Math.abs(d) < 0.5) head = span2 < span1 ? "Im Schnitt kaum Bewegung, aber ihr seid näher zusammengerückt." : "Im Schnitt kaum Bewegung, aber einzelne haben umgedacht.";
+      else head = `Der Tisch hat sich um ${fmt(Math.abs(d))} ${Math.abs(d) < 1.05 && Math.abs(d) >= 0.95 ? "Punkt" : "Punkte"} Richtung „${d < 0 ? S.card.left : S.card.right}“ bewegt.`;
+      const spanTxt = `${Math.min(...pre)}–${Math.max(...pre)} → ${Math.min(...post)}–${Math.max(...post)}`;
+      const r = (v, e) => `<button class="${S.rating === v ? "on" : ""}" data-a="rate" data-v="${v}" aria-label="${v === 1 ? "Gute Karte" : "Schwache Karte"}">${e}</button>`;
+      return `<section class="screen">
+        ${topbar(3)}
+        <h1 class="result-head">${head}</h1>
+        <div class="scale-wrap">
+          <div class="scale-title">○ vorher Ø ${fmt(a1)} &nbsp;·&nbsp; ● nachher Ø ${fmt(a2)}</div>
+          ${scaleHTML(post, { a: a2, ghost: pre, ghostA: a1 })}
+        </div>
+        <div class="stat-row">
+          <div class="stat"><b>${moved} von ${post.length}</b><span>haben ihre Zahl geändert</span></div>
+          <div class="stat"><b>${spanTxt}</b><span>Spannweite vorher → nachher</span></div>
+        </div>
+        <p class="small muted center" style="margin:10px 0 0">${mmss(S.talkSec)} geredet${canShare ? ` · <button class="link-btn inline" data-a="shareRound">Ergebnis teilen</button>` : ""}</p>
+        <div class="rate"><span>Wie war die Karte?</span><div>${r(1, "👍")}${r(-1, "👎")}</div></div>
+        <div class="grow"></div>
+        <div class="actions">
+          <button class="btn btn-primary" data-a="next">Nächste Karte</button>
+          <button class="btn btn-ghost" data-a="endEvening">Abend beenden</button>
+        </div>
+      </section>`;
+    },
+
+    score() {
+      const s = S.session || { rounds: 0, points: [], talkSec: 0 };
+      const rows = store.players.map((_, i) => ({ i, p: s.points[i] || 0 })).sort((x, y) => y.p - x.p);
+      const top = rows.length ? rows[0].p : 0;
+      const list = rows.map((r, k) => `<div class="rank-row ${r.p === top && top > 0 ? "first" : ""}">
+          <span class="pos">${r.p === top && top > 0 ? "🏆" : k + 1}</span><span class="n">${esc(nameOf(r.i))}</span><span class="p">${r.p} ${r.p === 1 ? "Punkt" : "Punkte"}</span></div>`).join("");
+      const ag = (v, l) => `<button class="chip ${S.again === v ? "on" : ""}" data-a="again" data-v="${v}">${l}</button>`;
+      return `<section class="screen">
+        <div class="top"><span></span><span></span><span></span></div>
+        <h1 class="big-msg">Euer Abend</h1>
+        <p class="lede">${s.rounds} ${s.rounds === 1 ? "Karte" : "Karten"} · ${s.talkSec < 60 ? "unter 1 Min." : Math.round(s.talkSec / 60) + " Min."} geredet</p>
+        <div class="section"><h2>Beste Schätzer</h2></div>
+        <div class="rank" style="margin-top:0">${list}</div>
+        <div class="again">
+          <p>Würdet ihr das nochmal spielen?</p>
+          <div class="chips">${ag("ja", "Ja")}${ag("vielleicht", "Vielleicht")}${ag("nein", "Nein")}</div>
+        </div>
+        <div class="grow"></div>
+        <div class="actions"><button class="btn btn-primary" data-a="home">Fertig</button></div>
+      </section>`;
+    },
+  };
+
+  // ---------- Sheets ----------
+  const sheets = {
+    deck() {
+      const keys = Object.keys(CATS);
+      const all = keys.every((k) => store.cats.includes(k));
+      const tiles = keys.map((k) => {
+        const v = CATS[k], on = store.cats.includes(k);
+        const cnt = CARDS.filter((c) => c.cat === k && store.depths.includes(c.depth)).length;
+        return `<button class="cat-tile ${on ? "on" : ""}" style="--c:${v.color}" data-a="toggleCat" data-v="${k}" aria-pressed="${on}">
+            <span class="ct-top"><span class="dot"></span><span class="ct-check" aria-hidden="true">${on ? "✓" : ""}</span></span>
+            <b>${v.label}</b><small>${v.desc}</small><em>${cnt} ${cnt === 1 ? "Karte" : "Karten"}</em>
+          </button>`;
+      }).join("");
+      const dsub = { 1: "zum Warmwerden", 2: "mit Reibung", 3: "geht tiefer" };
+      const depths = [1, 2, 3].map((d) => `<button class="seg ${store.depths.includes(d) ? "on" : ""}" data-a="toggleDepth" data-v="${d}" aria-pressed="${store.depths.includes(d)}">
+          ${depthDots(d)}<b>${DEPTHS[d]}</b><small>${dsub[d]}</small></button>`).join("");
+      const avail = CARDS.filter((c) => store.cats.includes(c.cat) && store.depths.includes(c.depth)).length;
+      return `<div class="sheet-head"><h3>Themen</h3><button class="link-btn" data-a="allCats">${all ? "Keine" : "Alle auswählen"}</button></div>
+        <div class="cat-grid">${tiles}</div>
+        <div class="sheet-head" style="margin-top:20px"><h3>Tiefe</h3></div>
+        <div class="segs">${depths}</div>
+        <div class="actions sheet-sticky">
+          <button class="btn btn-primary" data-a="closeSheet" ${avail ? "" : "disabled"}>${avail ? `Fertig · ${avail} Karten im Stapel` : "Wähle Thema und Tiefe"}</button>
+        </div>`;
+    },
+    guide() {
+      const steps = guideSteps(S.card), i = S.guideStep, st = steps[i], last = i === steps.length - 1;
+      return `<div class="sheet-head"><h3>Gesprächsleitfaden</h3><button class="link-btn" data-a="closeSheet">Pause</button></div>
+        <div class="g-prog" aria-hidden="true">${steps.map((_, k) => `<i class="${k < i ? "done" : k === i ? "on" : ""}"></i>`).join("")}</div>
+        <div class="g-step">
+          <span class="g-k">${st.k}</span>
+          <h2 class="g-title">${st.t}</h2>
+          ${st.h}
+        </div>
+        <div class="g-nav">
+          ${i > 0 ? `<button class="btn btn-secondary" data-a="guideStep" data-v="-1">Zurück</button>` : ""}
+          ${last ? `<button class="btn btn-primary" data-a="guideDone">Nochmal einordnen</button>`
+            : `<button class="btn btn-primary" data-a="guideStep" data-v="1">${i === 0 ? "Los geht's" : "Weiter"}</button>`}
+        </div>`;
+    },
+    confirm() {
+      const a = S.ask;
+      return `<p class="exit-q" style="margin-bottom:6px">${a.msg}</p><p class="muted" style="margin:0 0 18px">${a.sub}</p>
+        <div class="actions" style="margin-top:0">
+          <button class="btn btn-primary" data-a="${a.act}">${a.yes}</button>
+          <button class="btn btn-ghost" data-a="cancelAsk">Abbrechen</button>
+        </div>`;
+    },
+    persp() {
+      const c = S.card;
+      if (c.custom) {
+        return `<h3>Neue Blickwinkel</h3>
+          <p class="muted" style="margin:0 0 14px">Für eure eigene Frage gibt es keine vorbereiteten Perspektiven. Baut sie selbst:</p>
+          <div class="persp"><span class="lbl">Perspektive A</span><b>Das stärkste Argument für „${c.left}“</b><p>Jemand, der eher auf dieser Seite steht, formuliert es freiwillig in zwei Sätzen.</p></div>
+          <div class="persp"><span class="lbl">Perspektive B</span><b>Das stärkste Argument für „${c.right}“</b><p>Und jetzt die andere Seite. Dann fragt euch: Welches Argument hat niemand am Tisch bisher genannt?</p></div>`;
+      }
+      return `<h3>Neue Blickwinkel</h3>
+        ${c.persp.map((p, i) => `<div class="persp"><span class="lbl">Perspektive ${"AB"[i]}</span><b>${p.t}</b><p>${p.x}</p></div>`).join("")}
+        ${c.third ? `<div class="persp third"><span class="lbl">Ein dritter Weg?</span><p>${c.third}</p></div>` : ""}
+        <p class="disclaimer">Lest beide vor, auch die, die euch weniger gefällt.</p>`;
+    },
+    twist() {
+      const t = S.card.twist;
+      return `<h3>Twist-Karte</h3><div class="twist-card"><span class="lbl">Neue Regel für diese Runde</span><b>${t.t}</b><p>${t.x}</p></div>`;
+    },
+    facts() {
+      return `<h3>Hintergrund</h3><ul class="facts">${S.card.facts.map((f) => `<li>${f}</li>`).join("")}</ul>
+        <p class="disclaimer">Stand: November 2026, ohne Gewähr. Fakten klären die Lage, entscheiden aber nicht die Wertefrage.</p>`;
+    },
+    exit() {
+      if (!S.exitQ) S.exitQ = pick(EXITS);
+      const inGame = S.screen !== "home" && S.screen !== "score";
+      return `<h3>Notausgang · kein Grund nötig</h3>
+        <p class="exit-q">${S.exitQ}</p>
+        <div class="actions" style="margin-top:0">
+          <button class="btn btn-secondary" data-a="exitAnother">Andere Frage</button>
+          ${inGame ? `<button class="btn btn-secondary" data-a="exitSwitch">Thema wechseln</button>` : ""}
+          <button class="btn btn-ghost" data-a="closeSheet">Zurück zum Thema</button>
+        </div>`;
+    },
+    names() {
+      return `<h3>Namen</h3>
+        ${store.players.map((p, i) => `<div class="name-row"><span>${i + 1}</span><input type="text" maxlength="16" value="${esc(p)}" data-name="${i}" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="Spieler ${i + 1}"></div>`).join("")}
+        <p class="disclaimer">In dieser Reihenfolge wird das Handy weitergegeben. Die Namen bleiben nur auf diesem Gerät.</p>
+        <div class="actions"><button class="btn btn-primary" data-a="closeSheet">Fertig</button></div>`;
+    },
+    howto() {
+      return `<h3>So geht's</h3>
+        <ol class="howto-list">
+          <li><b>Frage vorlesen</b>Eine Karte, zwei Sätze Kontext, mehr nicht.</li>
+          <li><b>Verdeckt einordnen</b>Das Handy geht reihum. Jeder setzt sich auf 0–10 und schätzt den Schnitt des Tisches.</li>
+          <li><b>Auflösen</b>Alle sehen die anonyme Verteilung. Wer am besten geschätzt hat, bekommt einen Punkt.</li>
+          <li><b>Reden</b>Handy weg. Perspektiven, Twist-Karte und Fakten nur bei Bedarf.</li>
+          <li><b>Nochmal einordnen</b>Hat sich der Tisch bewegt? Niemand muss zugeben, dass er umgedacht hat.</li>
+        </ol>
+        <p class="disclaimer">Notausgang: Jeder darf jederzeit ohne Begründung auf eine leichte Frage wechseln. Karten mit „Leitfaden“ führen euch Schritt für Schritt durch einen kniffligen Fall.</p>`;
+    },
+    log() {
+      const L = store.log;
+      const rounds = L.filter((x) => !x.skip && !x.evening);
+      const skips = L.filter((x) => x.skip).length;
+      const evenings = L.filter((x) => x.evening);
+      const talkAvg = rounds.length ? avg(rounds.map((r) => r.talk)) : 0;
+      const shiftAvg = rounds.filter((r) => r.post.length).length
+        ? avg(rounds.filter((r) => r.post.length).map((r) => Math.abs(avg(r.post) - avg(r.pre)))) : 0;
+      const ups = rounds.filter((r) => r.rating === 1).length, downs = rounds.filter((r) => r.rating === -1).length;
+      const againYes = evenings.filter((e) => e.again === "ja").length;
+      const per = CARDS.map((c) => {
+        const rs = rounds.filter((r) => r.id === c.id);
+        return { c, k: rs.length, up: rs.filter((r) => r.rating === 1).length, dn: rs.filter((r) => r.rating === -1).length,
+          sk: L.filter((x) => x.skip && x.id === c.id).length,
+          sh: rs.length ? avg(rs.map((r) => Math.abs(avg(r.post) - avg(r.pre)))) : null };
+      }).filter((x) => x.k || x.sk);
+      const own = rounds.filter((r) => r.custom).reverse();
+      const stat = (b, s) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`;
+      return `<h3>Testprotokoll · nur auf diesem Gerät</h3>
+        <div class="log-grid">
+          ${stat(rounds.length, "Runden gespielt")}
+          ${stat(evenings.length ? `${againYes}/${evenings.length}` : "–", "Abende mit „nochmal: Ja“")}
+          ${stat(mmss(Math.round(talkAvg)), "Ø Redezeit pro Karte")}
+          ${stat(fmt(shiftAvg), "Ø Bewegung (Punkte)")}
+          ${stat(`${ups} / ${downs}`, "👍 / 👎")}
+          ${stat(skips, "Karten übersprungen")}
+        </div>
+        ${per.length ? `<table class="log-table"><tr><th>Karte</th><th>Runden</th><th>👍/👎</th><th>Skip</th><th>Ø Bew.</th></tr>
+          ${per.map((x) => `<tr><td>${x.c.id}</td><td>${x.k}</td><td>${x.up}/${x.dn}</td><td>${x.sk}</td><td>${x.sh == null ? "–" : fmt(x.sh)}</td></tr>`).join("")}</table>` : ""}
+        ${own.length ? `<h3 style="margin-top:6px">Eigene Fragen · ${own.length}</h3><p class="disclaimer" style="margin:-6px 0 10px">Zeigt, welche Themen sich Leute selbst wünschen.</p>
+          <ul class="own-list">${own.map((r) => `<li><span>${esc(r.custom.q)}</span><small>${r.rating === 1 ? "👍 · " : r.rating === -1 ? "👎 · " : ""}Ø Bew. ${fmt(Math.abs(avg(r.post) - avg(r.pre)))} · ${mmss(r.talk)} geredet</small></li>`).join("")}</ul>` : ""}
+        ${!rounds.length ? `<p class="muted">Noch keine Daten. Spielt eine Runde.</p>` : ""}
+        <div class="actions" style="margin-top:0">
+          <button class="btn btn-secondary" data-a="copyLog">Als Text kopieren</button>
+          <button class="btn btn-ghost" data-a="resetPlayed">Gespielte Karten zurücksetzen</button>
+          <button class="btn btn-ghost" data-a="clearLog" style="color:#e07a6b">Protokoll löschen</button>
+        </div>`;
+    },
+  };
+
+  // ---------- Render ----------
+  let timerInt = null, lastScreen = null, lastSheet = null, lastCard = null, cdTimers = [];
+  let sheetTop = false, lastSheetBefore = null;
+
+  // 3 – 2 – 1 vor jeder Auflösung: kleiner Spannungsmoment
+  function runCountdown() {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = reduce ? 250 : 650;
+    [2, 1].forEach((num, k) => cdTimers.push(setTimeout(() => {
+      const el = document.getElementById("cd");
+      if (!el) return;
+      const fresh = el.cloneNode(false); // Animation neu starten
+      fresh.textContent = num;
+      el.replaceWith(fresh);
+    }, step * (k + 1))));
+    cdTimers.push(setTimeout(() => { S.screen = S.cdTarget; render(); }, step * 3));
+  }
+
+  // Karte zur Seite wischen = andere Karte
+  function bindCardSwipe() {
+    if (S.screen !== "card") return;
+    const card = document.querySelector(".screen .card");
+    if (!card) return;
+    let x0 = null, dx = 0;
+    card.addEventListener("pointerdown", (e) => {
+      x0 = e.clientX; dx = 0;
+      card.style.animation = "none";
+      card.style.transition = "none";
+      card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener("pointermove", (e) => {
+      if (x0 == null) return;
+      dx = e.clientX - x0;
+      card.style.transform = `translateX(${dx}px) rotate(${dx / 20}deg)`;
+    });
+    const end = () => {
+      if (x0 == null) return;
+      x0 = null;
+      card.style.transition = "transform .28s ease, opacity .28s ease";
+      if (Math.abs(dx) > 90) {
+        card.style.transform = `translateX(${Math.sign(dx) * 520}px) rotate(${Math.sign(dx) * 22}deg)`;
+        card.style.opacity = "0";
+        setTimeout(() => { actions.skip(); render(); }, 220);
+      } else {
+        card.style.transform = "";
+      }
+    };
+    card.addEventListener("pointerup", end);
+    card.addEventListener("pointercancel", end);
+  }
+  const CLOSABLE = ["persp", "twist", "facts", "howto", "log"];
+  function render() {
+    const html = screens[S.screen]();
+    const close = CLOSABLE.includes(S.sheet) ? `<div class="actions"><button class="btn btn-secondary" data-a="closeSheet">Schließen</button></div>` : "";
+    const sheet = S.sheet ? `<div class="backdrop" data-a="closeSheet"><div class="sheet sheet-${S.sheet}" data-a="noop" role="dialog" aria-modal="true"><div class="grabber"></div>${sheets[S.sheet]()}${close}</div></div>` : "";
+    // Animationen nur beim Wechsel des Screens bzw. beim Öffnen eines Sheets abspielen
+    $app.classList.toggle("no-anim", S.screen === lastScreen && S.card === lastCard);
+    $app.classList.toggle("sheet-stay", !!S.sheet && S.sheet === lastSheet);
+    // Spürbares Feedback in der App: Auflösung und Ergebnis kräftig, neue Karte leicht
+    if (S.screen !== lastScreen && (S.screen === "reveal" || S.screen === "final")) haptic("success");
+    else if (S.card !== lastCard && S.screen === "card") haptic("tap");
+    lastScreen = S.screen; lastSheet = S.sheet; lastCard = S.card;
+    // Scrollposition im Sheet behalten (z. B. beim Antippen von Themen), außer bei neuem Leitfaden-Schritt
+    const oldSheet = document.querySelector(".sheet");
+    const keep = oldSheet && S.sheet && S.sheet === lastSheetBefore && !sheetTop ? oldSheet.scrollTop : 0;
+    sheetTop = false; lastSheetBefore = S.sheet;
+    $app.innerHTML = html + sheet;
+    if (keep) { const ns = document.querySelector(".sheet"); if (ns) ns.scrollTop = keep; }
+    bindRanges();
+    bindCardSwipe();
+    bindOnboardingSwipe();
+    cdTimers.forEach(clearTimeout); cdTimers = [];
+    if (S.screen === "countdown") runCountdown();
+    clearInterval(timerInt);
+    if (S.screen === "talk") {
+      timerInt = setInterval(() => {
+        S.talkSec = Math.floor((Date.now() - S.talkStart) / 1000);
+        const el = document.getElementById("timer");
+        if (el) el.textContent = mmss(S.talkSec);
+        if (S.talkSec % 5 === 0) saveSession();
+      }, 1000);
+    }
+    saveSession();
+  }
+
+  function bindRanges() {
+    document.querySelectorAll(".range").forEach((r) => {
+      const k = r.dataset.k;
+      const update = () => {
+        const v = parseFloat(r.value);
+        if (S.cur[k] !== v) haptic("tick");
+        S.cur[k] = v;
+        S.cur[k === "pos" ? "tp" : "tg"] = true;
+        r.classList.remove("untouched");
+        const out = document.getElementById("v-" + k);
+        out.textContent = fmt(v).replace(",0", "");
+        out.classList.remove("q-mark");
+        const pre = S.phase === "pre";
+        document.getElementById("submit").disabled = !(pre ? S.cur.tp && S.cur.tg : S.cur.tp);
+      };
+      r.addEventListener("input", update);
+      // Tippen auf die Leiste springt direkt zum Wert (iOS Safari macht das nicht von selbst)
+      r.addEventListener("pointerdown", (e) => {
+        const rect = r.getBoundingClientRect();
+        const inset = 17; // halbe Daumenbreite
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left - inset) / (rect.width - inset * 2)));
+        const step = parseFloat(r.step);
+        r.value = Math.round((ratio * 10) / step) * step;
+        update();
+      });
+    });
+  }
+
+  // ---------- Aktionen ----------
+  const actions = {
+    noop() {},
+    start() { startEvening(); return false; },
+    focusPlay(v) { startEvening(v); return false; },
+    allCats() {
+      const keys = Object.keys(CATS);
+      store.cats = keys.every((k) => store.cats.includes(k)) ? [] : keys.slice();
+      save();
+    },
+    openGuide() { S.sheet = "guide"; S.used.guide = true; },
+    guideStep(v) {
+      S.guideStep = Math.max(0, Math.min(GUIDE_LEN - 1, S.guideStep + parseInt(v, 10)));
+      S.guideMax = Math.max(S.guideMax, S.guideStep);
+      sheetTop = true;
+    },
+    guideDone() { S.sheet = null; actions.beginPost(); },
+    home() {
+      if (S.session && S.session.rounds > 0) { store.log.push({ evening: true, t: Date.now(), rounds: S.session.rounds, again: S.again }); save(); }
+      S.session = null; S.screen = "home"; S.sheet = null;
+      clearSession();
+    },
+    resume() { resumeSession(); },
+    openCustom() {
+      S.customBack = S.screen;
+      const r = S.screen === "card" && S.card && S.card.custom ? S.card.raw : null;
+      S.draft = r ? { q: r.q, l: r.l, r: r.r, ctx: r.ctx } : { q: "", l: "", r: "", ctx: "" };
+      S.screen = "custom";
+    },
+    closeCustom() { S.screen = S.customBack === "card" && S.session ? "card" : "home"; },
+    fillExample(v) { const e = EXAMPLES[+v]; S.draft = { q: e.q, l: e.l, r: e.r, ctx: "" }; },
+    useRecent(v) { const c = store.customs[+v]; if (c) S.draft = { q: c.q, l: c.l, r: c.r, ctx: c.ctx || "" }; },
+    playCustom() {
+      if (S.draft.q.trim().length < 8) return false;
+      const card = buildCustomCard(S.draft);
+      // Beim Bearbeiten ersetzt die neue Fassung die alte in „Zuletzt gestellt“
+      const replaced = S.customBack === "card" && S.card && S.card.custom ? S.card.raw.q : null;
+      store.customs = [card.raw].concat((store.customs || []).filter((c) => c.q !== card.raw.q && c.q !== replaced)).slice(0, 8);
+      save();
+      if (!S.session) {
+        resumable = null; clearSession();
+        S.session = { rounds: 0, points: store.players.map(() => 0), talkSec: 0, started: Date.now() };
+        S.skipped = []; S.again = null;
+      }
+      setCard(card);
+    },
+    discardSession() {
+      const r = resumable.session.rounds;
+      S.ask = { msg: "Neuen Abend starten?", sub: `Der laufende Abend${r ? ` mit ${r} ${r === 1 ? "Karte" : "Karten"}` : ""} und die Punkte werden beendet. Das Testprotokoll bleibt erhalten.`, yes: "Neu starten", act: "doDiscard" };
+      S.sheet = "confirm";
+    },
+    doDiscard() {
+      if (resumable && resumable.session.rounds > 0) { store.log.push({ evening: true, t: Date.now(), rounds: resumable.session.rounds, again: null }); save(); }
+      clearSession(); S.sheet = null;
+      startEvening();
+      return false;
+    },
+    players(v) {
+      const d = parseInt(v, 10);
+      if (d > 0 && n() < 10) store.players.push(`Spieler ${n() + 1}`);
+      if (d < 0 && n() > 2) store.players.pop();
+      save();
+    },
+    toggleCat(v) {
+      store.cats = store.cats.includes(v) ? store.cats.filter((c) => c !== v) : store.cats.concat(v);
+      save();
+    },
+    toggleDepth(v) {
+      const d = parseInt(v, 10);
+      store.depths = store.depths.includes(d) ? store.depths.filter((x) => x !== d) : store.depths.concat(d);
+      save();
+    },
+    hideInstall() { store.hideInstall = true; save(); },
+    sheet(v) {
+      S.sheet = v;
+      if (v === "exit") S.exitQ = pick(EXITS);
+      if (["persp", "twist", "facts"].includes(v)) S.used[v] = true;
+    },
+    closeSheet() { S.sheet = null; },
+    exitAnother() {
+      let q; do { q = pick(EXITS); } while (q === S.exitQ && EXITS.length > 1);
+      S.exitQ = q;
+    },
+    exitSwitch() {
+      S.sheet = null;
+      if (S.card && !S.logged) store.log.push({ skip: true, exit: true, id: S.card.id, t: Date.now() });
+      save();
+      if (S.card) S.skipped.push(S.card.id);
+      newCard(true);
+    },
+    // Eigene Bestätigung statt confirm(): funktioniert auch dort, wo Browser-Dialoge blockiert sind
+    quit() {
+      S.ask = { msg: "Runde verlassen?", sub: "Die aktuelle Karte wird nicht gewertet.", yes: "Verlassen", act: "doQuit" };
+      S.sheet = "confirm";
+    },
+    doQuit() {
+      S.sheet = null;
+      if (S.session && S.session.rounds > 0) { S.screen = "score"; }
+      else { S.session = null; S.screen = "home"; clearSession(); }
+    },
+    skip() {
+      store.log.push({ skip: true, id: S.card.id, t: Date.now() });
+      save();
+      S.skipped.push(S.card.id);
+      newCard();
+    },
+    beginVote() { S.phase = "pre"; S.idx = 0; S.pre = []; S.screen = "handoff"; },
+    iam() {
+      if (S.phase === "pre") S.cur = { pos: 5, guess: 5, tp: false, tg: false };
+      else S.cur = { pos: S.pre[S.idx].pos, tp: true };
+      S.screen = "input";
+    },
+    submit() {
+      if (S.phase === "pre") S.pre.push({ pos: S.cur.pos, guess: S.cur.guess });
+      else S.post.push(S.cur.pos);
+      S.idx++;
+      S.screen = S.idx < n() ? "handoff" : "ready";
+    },
+    showReveal() { S.cdTarget = "reveal"; S.screen = "countdown"; },
+    talk() { S.talkStart = Date.now(); S.talkSec = 0; S.screen = "talk"; },
+    beginPost() {
+      S.talkSec = Math.floor((Date.now() - S.talkStart) / 1000);
+      S.phase = "post"; S.idx = 0; S.post = []; S.screen = "handoff";
+    },
+    showFinal() { S.cdTarget = "final"; S.screen = "countdown"; },
+    dismissTip(v) { store.tips[v] = true; save(); },
+    obNext() { obGo(S.ob + 1); return false; },
+    obSkip() { obGo(OB_LAST); return false; },
+    obStart() { store.onboarded = true; save(); S.ob = 0; startEvening(); return false; },
+    obClose() { store.onboarded = true; save(); S.ob = 0; S.screen = "home"; },
+    replayOnboarding() { S.ob = 0; S.screen = "onboarding"; },
+    rate(v) {
+      const r = parseInt(v, 10);
+      S.rating = S.rating === r ? null : r;
+      const last = store.log[store.log.length - 1];
+      if (last && last.id === S.card.id && !last.skip) { last.rating = S.rating; save(); }
+    },
+    shareRound() {
+      const pre = S.pre.map((p) => p.pos), a1 = avg(pre), a2 = avg(S.post);
+      const text = `„${S.card.q}“\n\nUnser Tisch: vorher Ø ${fmt(a1)}, nach dem Gespräch Ø ${fmt(a2)} (0 = ${S.card.left}, 10 = ${S.card.right}).\n\nUnd wo stehst du? Gespielt mit Standpunkt.`;
+      const fail = () => fallbackCopy(text);
+      if (isNative) callNative("Share", "share", { title: "Standpunkt", text, dialogTitle: "Ergebnis teilen" }).catch(() => {});
+      else if (navigator.share) navigator.share({ title: "Standpunkt", text }).catch((e) => { if (e && e.name !== "AbortError") fail(); });
+      else fail();
+      return false;
+    },
+    next() { newCard(); },
+    endEvening() { S.screen = "score"; },
+    again(v) { S.again = v; },
+    copyLog() {
+      const txt = "Standpunkt – Testprotokoll\n" + JSON.stringify(store.log, null, 1);
+      const done = () => toast("Kopiert");
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt));
+      else fallbackCopy(txt);
+    },
+    resetPlayed() { store.played = []; save(); toast("Alle Karten wieder frisch"); },
+    clearLog() {
+      S.ask = { msg: "Testprotokoll löschen?", sub: "Alle gesammelten Testdaten auf diesem Gerät gehen verloren.", yes: "Löschen", act: "doClearLog", back: "log" };
+      S.sheet = "confirm";
+    },
+    doClearLog() { store.log = []; save(); S.sheet = "log"; toast("Protokoll gelöscht"); },
+    cancelAsk() { S.sheet = (S.ask && S.ask.back) || null; },
+  };
+
+  function fallbackCopy(txt) {
+    const ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Kopiert"); } catch (e) { toast("Kopieren nicht möglich"); }
+    ta.remove();
+  }
+
+  // Einheitliche Klick-Verarbeitung
+  $app.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-a]");
+    if (!el || !$app.contains(el)) return;
+    const a = el.dataset.a;
+    if (a === "noop") return;
+    if (!actions[a]) return;
+    if (actions[a](el.dataset.v) !== false) render();
+  });
+
+  // Namen live speichern, ohne neu zu rendern (sonst springt die Tastatur weg)
+  $app.addEventListener("input", (e) => {
+    const f = e.target.dataset && e.target.dataset.f;
+    if (f && S.draft) {
+      S.draft[f] = e.target.value;
+      if (f === "q") {
+        const cnt = document.getElementById("q-count");
+        if (cnt) cnt.textContent = e.target.value.length;
+        const b = document.getElementById("play-custom");
+        if (b) b.disabled = e.target.value.trim().length < 8;
+      }
+      return;
+    }
+    const i = e.target.dataset && e.target.dataset.name;
+    if (i == null) return;
+    store.players[+i] = e.target.value;
+    save();
+  });
+  $app.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.dataset && e.target.dataset.name != null) e.target.blur();
+    // Eingabe-Taste in den Frage-Feldern: kein Zeilenumbruch, sondern zum nächsten Feld bzw. fertig
+    if (e.key === "Enter" && e.target.dataset && e.target.dataset.f) {
+      e.preventDefault();
+      const next = { q: "f-l", l: "f-r", r: "f-ctx" }[e.target.dataset.f];
+      if (next) document.getElementById(next).focus(); else e.target.blur();
+    }
+  });
+
+  resumable = store.onboarded ? loadSession() : null;
+  if (resumable && Date.now() - resumable.t < AUTO_RESUME && resumable.screen !== "score") {
+    resumeSession();
+    setTimeout(() => toast("Weiter geht's, wo ihr wart"), 300);
+  }
+  render();
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
