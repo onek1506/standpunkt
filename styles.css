@@ -544,3 +544,13 @@ input, textarea { font: inherit; }
   .rate button { width: 40px; height: 40px; }
   .scale-title { margin-bottom: 4px; }
 }
+
+/* Frage des Tages auf dem Startbildschirm */
+.daily { margin-top: 18px; padding: 16px 18px 14px; border-radius: var(--r); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 65%), var(--surface); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); animation: rise .4s both; }
+.daily-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.daily-badge { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--c); }
+.daily-date { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.daily-q { font-family: var(--serif); font-size: 21px; line-height: 1.25; font-weight: 600; margin: 8px 0 6px; text-wrap: balance; }
+.daily-poles { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.daily-actions { display: grid; gap: 6px; }
+.daily-actions .btn { min-height: 46px; }

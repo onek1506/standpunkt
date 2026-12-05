@@ -1,5 +1,5 @@
 // Offline-Cache: App funktioniert nach dem ersten Öffnen auch ohne Netz.
-const CACHE = "standpunkt-v9";
+const CACHE = "standpunkt-v10";
 const FILES = ["./", "index.html", "styles.css", "app.js", "cards.js", "cards-en.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

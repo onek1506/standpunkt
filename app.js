@@ -196,7 +196,37 @@
   }
 
   // Sprachumschalter: zeigt immer die jeweils andere Sprache an
+  function dailyHTML() {
+    const c = dailyCard();
+    if (!c) return "";
+    const done = store.played.includes(c.id);
+    return `<div class="daily" style="--c:${CATS[c.cat].color}">
+      <div class="daily-top"><span class="daily-badge">${L("Frage des Tages", "Question of the day")}</span><span class="daily-date">${todayLabel()}</span></div>
+      <p class="daily-q">${c.q}</p>
+      <div class="daily-poles"><span>0 · ${c.left}</span><span>${c.right} · 10</span></div>
+      <div class="daily-actions">
+        <button class="btn btn-secondary" data-a="dailyPlay">${done ? L("Nochmal spielen", "Play again") : L("Mit dieser Frage starten", "Start with this one")}</button>
+        <button class="btn btn-ghost" data-a="dailyShare">${L("In den Gruppenchat", "Send to the group")}</button>
+      </div>
+    </div>`;
+  }
+
   const langBtn = (cls) => `<button class="${cls}" data-a="setLang" data-v="${L("en", "de")}" lang="${L("en", "de")}" aria-label="${L("Switch to English", "Auf Deutsch umschalten")}">${L("English", "Deutsch")}</button>`;
+
+  // ---------- Frage des Tages ----------
+  // Für alle gleich, ohne Server: Die Karten werden nach einer festen Prüfsumme ihrer ID sortiert,
+  // jeder Kalendertag nimmt die nächste. Gleiche IDs in beiden Sprachen, also auch dieselbe Frage.
+  // Ausgelassen: Karten mit Warnhinweis und tiefe Karten (die Frage soll sich auch im Gruppenchat eignen).
+  const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const DAILY_IDS = window.CARDS.filter((c) => !c.warn && c.depth <= 2).map((c) => c.id)
+    .sort((a, b) => hash("standpunkt:" + a) - hash("standpunkt:" + b) || (a < b ? -1 : 1));
+  function dailyCard() {
+    const d = new Date();
+    const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    const id = DAILY_IDS[day % DAILY_IDS.length];
+    return CARDS.find((c) => c.id === id) || null;
+  }
+  const todayLabel = () => new Date().toLocaleDateString(L("de-DE", "en-GB"), { day: "numeric", month: "long" });
 
   // ---------- Kartenauswahl ----------
   function drawCard(light) {
@@ -300,13 +330,14 @@
     resumable = null;
   }
 
-  function startEvening(focus) {
+  function startEvening(focus, firstCard) {
     resumable = null;
     S.focusCat = CATS[focus] ? focus : null;
     S.session ={ rounds: 0, points: store.players.map(() => 0), talkSec: 0, started: Date.now() };
     S.skipped = [];
     S.again = null;
-    if (!newCard()) S.session = null;
+    if (firstCard) setCard(firstCard);
+    else if (!newCard()) S.session = null;
     render();
   }
 
@@ -611,6 +642,7 @@
           <div><b>${L("Reden", "Talk")}</b>${L("Handy weg", "phone down")}</div>
         </div>`}
         ${install}
+        ${R ? "" : dailyHTML()}
         <div class="section">
           <h2>${L("Wer spielt?", "Who's playing?")}</h2>
           <div class="stepper">
@@ -1121,6 +1153,18 @@
   const actions = {
     noop() {},
     start() { startEvening(); return false; },
+    dailyPlay() { const c = dailyCard(); if (c) startEvening(null, c); return false; },
+    dailyShare() {
+      const c = dailyCard();
+      if (!c) return false;
+      const url = isNative ? "" : " " + location.origin + location.pathname;
+      const text = L(`Frage des Tages: „${c.q}“\n0 = ${c.left}, 10 = ${c.right}. Wo stehst du? Schreib deine Zahl.\n\nAus Standpunkt, dem Gesprächsspiel:${url}`,
+        `Question of the day: “${c.q}”\n0 = ${c.left}, 10 = ${c.right}. Where do you stand? Reply with your number.\n\nFrom Standpunkt, the conversation game:${url}`);
+      if (isNative) callNative("Share", "share", { title: "Standpunkt", text, dialogTitle: L("Frage des Tages teilen", "Share question of the day") }).catch(() => {});
+      else if (navigator.share) navigator.share({ title: "Standpunkt", text }).catch(() => {});
+      else fallbackCopy(text);
+      return false;
+    },
     focusPlay(v) { startEvening(v); return false; },
     allCats() {
       const keys = Object.keys(CATS);
