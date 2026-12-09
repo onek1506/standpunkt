@@ -195,6 +195,11 @@
     toastT = setTimeout(() => $toast.classList.remove("show"), 2200);
   }
 
+  // Rechtliche Seiten: liegen neben index.html. Die Einzeldatei-Vorschau setzt eine absolute Basis-URL.
+  const LEGAL_BASE = typeof window.STANDPUNKT_LEGAL_BASE === "string" ? window.STANDPUNKT_LEGAL_BASE : "";
+  const legalLink = (file, label) => `<a href="${LEGAL_BASE}${file}${LANG === "en" ? "#en" : ""}">${label}</a>`;
+  const legalLinks = () => legalLink("impressum.html", L("Impressum", "Legal notice")) + legalLink("datenschutz.html", L("Datenschutz", "Privacy")) + legalLink("kontakt.html", L("Kontakt", "Contact"));
+
   // Sprachumschalter: zeigt immer die jeweils andere Sprache an
   function dailyHTML() {
     const c = dailyCard();
@@ -666,6 +671,7 @@
           ${langBtn("")}
           ${showLog ? `<button data-a="sheet" data-v="log">${L("Testprotokoll", "Test log")}</button>` : ""}
         </div>
+        <nav class="legal-links" aria-label="${L("Rechtliches", "Legal")}">${legalLinks()}</nav>
         <div class="grow"></div>
         <div class="sticky-cta">
           ${R ? `<button class="btn btn-primary" data-a="resume">${L("Weiterspielen", "Continue")}</button>
@@ -966,7 +972,8 @@
           <button class="btn btn-secondary" data-a="exitAnother">${L("Andere Frage", "Another question")}</button>
           ${inGame ? `<button class="btn btn-secondary" data-a="exitSwitch">${L("Thema wechseln", "Change topic")}</button>` : ""}
           <button class="btn btn-ghost" data-a="closeSheet">${L("Zurück zum Thema", "Back to the topic")}</button>
-        </div>`;
+        </div>
+        <nav class="legal-links" aria-label="${L("Rechtliches", "Legal")}">${legalLinks()}</nav>`;
     },
     names() {
       return `<h3>${L("Namen", "Names")}</h3>
@@ -984,7 +991,8 @@
           <li><b>Nochmal einordnen</b>Hat sich der Tisch bewegt? Niemand muss zugeben, dass er umgedacht hat.</li>
         </ol>
         <p class="disclaimer">Notausgang: Jeder darf jederzeit ohne Begründung auf eine leichte Frage wechseln. Karten mit „Leitfaden“ führen euch Schritt für Schritt durch einen kniffligen Fall.</p>
-        <p class="disclaimer">Datenschutz: Alles bleibt auf diesem Gerät. Kein Konto, keine Werbung, kein Tracking, es werden keine Daten gesendet.</p>`,
+        <p class="disclaimer">Datenschutz: Alles bleibt auf diesem Gerät. Kein Konto, keine Werbung, kein Tracking, es werden keine Daten gesendet.</p>
+        <nav class="legal-links" aria-label="Rechtliches">${legalLinks()}</nav>`,
         `<h3>How it works</h3>
         <ol class="howto-list">
           <li><b>Read the question</b>One card, two sentences of context, nothing more.</li>
@@ -994,7 +1002,8 @@
           <li><b>Vote again</b>Did the table move? Nobody has to admit they changed their mind.</li>
         </ol>
         <p class="disclaimer">Way out: anyone can switch to a light question at any time, no reason needed. Cards marked “Guide” walk you step by step through a tricky case.</p>
-        <p class="disclaimer">Privacy: everything stays on this device. No account, no ads, no tracking, no data is sent anywhere.</p>`);
+        <p class="disclaimer">Privacy: everything stays on this device. No account, no ads, no tracking, no data is sent anywhere.</p>
+        <nav class="legal-links" aria-label="Legal">${legalLinks()}</nav>`);
     },
     log() {
       const LG = store.log;

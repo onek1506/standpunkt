@@ -554,3 +554,9 @@ input, textarea { font: inherit; }
 .daily-poles { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 .daily-actions { display: grid; gap: 6px; }
 .daily-actions .btn { min-height: 46px; }
+
+/* Impressum, Datenschutz, Kontakt: Pflichtlinks, immer sichtbar */
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 6px; }
+.legal-links a { color: var(--muted); font-size: 13px; padding: 6px 2px; text-decoration: none; white-space: nowrap; }
+.legal-links a:hover, .legal-links a:focus-visible { color: var(--text); text-decoration: underline; }
+.sheet .legal-links { justify-content: flex-start; margin-top: 10px; }

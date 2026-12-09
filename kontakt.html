@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.web3forms.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Kontakt & Hilfe – Standpunkt</title>
+  <meta name="title-de" content="Kontakt & Hilfe – Standpunkt">
+  <meta name="title-en" content="Contact & help – Standpunkt">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+  <div class="bar">
+    <a class="back" href="index.html">‹ Standpunkt</a>
+    <div class="langs" role="group" aria-label="Sprache / Language">
+      <button type="button" data-set="de" lang="de">Deutsch</button>
+      <button type="button" data-set="en" lang="en">English</button>
+    </div>
+  </div>
+
+  <main data-lang="de" lang="de">
+    <h1>Kontakt &amp; Hilfe</h1>
+    <p>Fragen, Fehler, Ideen für neue Karten? Schreib mir über das Formular oder per E-Mail an <a href="mailto:kenowho.games@gmail.com">kenowho.games@gmail.com</a>.</p>
+
+    <form data-contact novalidate>
+      <label><span>Name <em>(optional)</em></span><input name="name" autocomplete="name" maxlength="80"></label>
+      <label><span>E-Mail <em>(für die Antwort)</em></span><input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label>Nachricht<textarea name="message" maxlength="3000" required></textarea></label>
+      <label class="hp" aria-hidden="true">Bitte leer lassen<input type="checkbox" name="botcheck" tabindex="-1"></label>
+      <p class="muted"><small>Beim Absenden werden Name, E-Mail und Nachricht über den Dienst Web3Forms an mich weitergeleitet und nur zur Beantwortung genutzt. Details in der <a href="datenschutz.html#kontakt">Datenschutzerklärung</a>.</small></p>
+      <button class="send" type="submit">Nachricht senden</button>
+      <p class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <h2>Häufige Fragen</h2>
+    <h3>Wie spielt man?</h3>
+    <p>Eine Person liest die Frage vor. Das Handy geht reihum, jede Person ordnet sich verdeckt auf 0 bis 10 ein und schätzt den Durchschnitt des Tisches. Dann wird aufgedeckt und geredet. Wer am besten geschätzt hat, bekommt einen Punkt.</p>
+    <h3>Wo werden meine Daten gespeichert?</h3>
+    <p>Nur auf deinem Gerät. Es gibt kein Konto, keine Werbung und kein Tracking. Mehr in der <a href="datenschutz.html">Datenschutzerklärung</a>.</p>
+    <h3>Wie lösche ich alles?</h3>
+    <p>Web-Version: Website-Daten im Browser löschen. iPhone-App: App löschen.</p>
+    <h3>Eine Karte ist falsch oder verletzend?</h3>
+    <p>Bitte schreib mir, um welche Frage es geht. Ich prüfe jede Meldung.</p>
+
+    <nav class="foot"><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="index.html">Zum Spiel</a></nav>
+  </main>
+
+  <main data-lang="en" lang="en" hidden>
+    <h1>Contact &amp; help</h1>
+    <p>Questions, bugs, ideas for new cards? Use the form or email <a href="mailto:kenowho.games@gmail.com">kenowho.games@gmail.com</a>.</p>
+
+    <form data-contact novalidate>
+      <label><span>Name <em>(optional)</em></span><input name="name" autocomplete="name" maxlength="80"></label>
+      <label><span>Email <em>(so I can reply)</em></span><input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label>Message<textarea name="message" maxlength="3000" required></textarea></label>
+      <label class="hp" aria-hidden="true">Leave empty<input type="checkbox" name="botcheck" tabindex="-1"></label>
+      <p class="muted"><small>When you send the form, your name, email and message are forwarded to me via the Web3Forms service and used only to reply. Details in the <a href="datenschutz.html#en">privacy policy</a>.</small></p>
+      <button class="send" type="submit">Send message</button>
+      <p class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <h2>FAQ</h2>
+    <h3>How do you play?</h3>
+    <p>One person reads the question. The phone goes round, everyone secretly places themselves from 0 to 10 and guesses the table's average. Then you reveal and talk. The best guess wins a point.</p>
+    <h3>Where is my data stored?</h3>
+    <p>Only on your device. No account, no ads, no tracking. More in the <a href="datenschutz.html#en">privacy policy</a>.</p>
+    <h3>How do I delete everything?</h3>
+    <p>Web version: clear the site data in your browser. iPhone app: delete the app.</p>
+    <h3>A card is wrong or hurtful?</h3>
+    <p>Please tell me which question it is. I review every report.</p>
+
+    <nav class="foot"><a href="impressum.html#en">Legal notice</a><a href="datenschutz.html#en">Privacy policy</a><a href="index.html">Back to the game</a></nav>
+  </main>
+
+  <script src="legal.js"></script>
+</body>
+</html>
