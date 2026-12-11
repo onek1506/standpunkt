@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.web3forms.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Kontakt & Hilfe – Standpunkt</title>
   <meta name="title-de" content="Kontakt & Hilfe – Standpunkt">
@@ -22,17 +22,12 @@
 
   <main data-lang="de" lang="de">
     <h1>Kontakt &amp; Hilfe</h1>
-    <p>Fragen, Fehler, Ideen für neue Karten? Schreib mir über das Formular oder per E-Mail an <a href="mailto:kenowho.games@gmail.com">kenowho.games@gmail.com</a>.</p>
-
-    <form data-contact novalidate>
-      <label><span>Name <em>(optional)</em></span><input name="name" autocomplete="name" maxlength="80"></label>
-      <label><span>E-Mail <em>(für die Antwort)</em></span><input name="email" type="email" autocomplete="email" maxlength="120" required></label>
-      <label>Nachricht<textarea name="message" maxlength="3000" required></textarea></label>
-      <label class="hp" aria-hidden="true">Bitte leer lassen<input type="checkbox" name="botcheck" tabindex="-1"></label>
-      <p class="muted"><small>Beim Absenden werden Name, E-Mail und Nachricht über den Dienst Web3Forms an mich weitergeleitet und nur zur Beantwortung genutzt. Details in der <a href="datenschutz.html#kontakt">Datenschutzerklärung</a>.</small></p>
-      <button class="send" type="submit">Nachricht senden</button>
-      <p class="status" role="status" aria-live="polite"></p>
-    </form>
+    <p>Fragen, Fehler, Ideen für neue Karten? Schreib mir einfach eine E-Mail.</p>
+    <div class="card">
+      <b>E-Mail:</b> <a href="mailto:kenowho.games@gmail.com">kenowho.games@gmail.com</a><br>
+      <small class="muted">Ich antworte meist innerhalb weniger Tage.</small>
+    </div>
+    <p><a class="send" data-mail="feedback" href="mailto:kenowho.games@gmail.com?subject=Feedback%20zu%20Standpunkt">Feedback per E-Mail schreiben</a></p>
 
     <h2>Häufige Fragen</h2>
     <h3>Wie spielt man?</h3>
@@ -42,24 +37,21 @@
     <h3>Wie lösche ich alles?</h3>
     <p>Web-Version: Website-Daten im Browser löschen. iPhone-App: App löschen.</p>
     <h3>Eine Karte ist falsch oder verletzend?</h3>
-    <p>Bitte schreib mir, um welche Frage es geht. Ich prüfe jede Meldung.</p>
+    <p>Im Spiel unter „Notausgang“ → „Melden“ oder bei den Fakten → „Fehler melden“. Dann ist die Karte schon in der E-Mail eingetragen. Ich prüfe jede Meldung.</p>
+    <h3>Wie kann ich Feedback geben?</h3>
+    <p>Auf dem Startbildschirm unten auf „Feedback“ tippen, oder einfach eine E-Mail schreiben. Es gibt bewusst kein Tracking: Ohne eure Rückmeldung weiß ich nicht, was gut ankommt.</p>
 
     <nav class="foot"><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="index.html">Zum Spiel</a></nav>
   </main>
 
   <main data-lang="en" lang="en" hidden>
     <h1>Contact &amp; help</h1>
-    <p>Questions, bugs, ideas for new cards? Use the form or email <a href="mailto:kenowho.games@gmail.com">kenowho.games@gmail.com</a>.</p>
-
-    <form data-contact novalidate>
-      <label><span>Name <em>(optional)</em></span><input name="name" autocomplete="name" maxlength="80"></label>
-      <label><span>Email <em>(so I can reply)</em></span><input name="email" type="email" autocomplete="email" maxlength="120" required></label>
-      <label>Message<textarea name="message" maxlength="3000" required></textarea></label>
-      <label class="hp" aria-hidden="true">Leave empty<input type="checkbox" name="botcheck" tabindex="-1"></label>
-      <p class="muted"><small>When you send the form, your name, email and message are forwarded to me via the Web3Forms service and used only to reply. Details in the <a href="datenschutz.html#en">privacy policy</a>.</small></p>
-      <button class="send" type="submit">Send message</button>
-      <p class="status" role="status" aria-live="polite"></p>
-    </form>
+    <p>Questions, bugs, ideas for new cards? Just send me an email.</p>
+    <div class="card">
+      <b>Email:</b> <a href="mailto:kenowho.games@gmail.com">kenowho.games@gmail.com</a><br>
+      <small class="muted">I usually reply within a few days.</small>
+    </div>
+    <p><a class="send" data-mail="feedback" href="mailto:kenowho.games@gmail.com?subject=Feedback%20on%20Standpunkt">Send feedback by email</a></p>
 
     <h2>FAQ</h2>
     <h3>How do you play?</h3>
@@ -69,7 +61,9 @@
     <h3>How do I delete everything?</h3>
     <p>Web version: clear the site data in your browser. iPhone app: delete the app.</p>
     <h3>A card is wrong or hurtful?</h3>
-    <p>Please tell me which question it is. I review every report.</p>
+    <p>In the game, tap “Way out” → “Report it”, or “Report an error” under the facts. The card is then already filled into the email. I review every report.</p>
+    <h3>How can I give feedback?</h3>
+    <p>Tap “Feedback” at the bottom of the home screen, or just send an email. There is deliberately no tracking: without your feedback I don't know what works.</p>
 
     <nav class="foot"><a href="impressum.html#en">Legal notice</a><a href="datenschutz.html#en">Privacy policy</a><a href="index.html">Back to the game</a></nav>
   </main>

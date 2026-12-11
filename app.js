@@ -163,6 +163,22 @@
   const CAP = window.Capacitor;
   const isNative = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
   const showLog = !isNative || window.STANDPUNKT_BETA === true; // Testprotokoll nur im Web und in Beta-Builds
+
+  // ---------- Empfehlen, Bewerten, Feedback ----------
+  // appStoreId kommt beim iOS-Build aus codemagic.yaml (APP_STORE_APPLE_ID), siehe standpunkt-ios/scripts/sync-www.js.
+  // Solange leer: Empfehlen teilt den Web-Link, der Bewerten-Link bleibt ausgeblendet.
+  const APP = { version: "1.0", appStoreId: String(window.STANDPUNKT_APP_STORE_ID || ""), web: "https://onek1506.github.io/standpunkt/", mail: "kenowho.games@gmail.com" };
+  const appStoreUrl = /^\d{6,12}$/.test(APP.appStoreId) ? `https://apps.apple.com/app/id${APP.appStoreId}` : "";
+  const rateUrl = appStoreUrl ? `${appStoreUrl}?action=write-review` : "";
+  // E-Mail-Links: kein Server, kein Dienstleister. Vorbefüllt werden nur Betreff, Version, Plattform und ggf. die Karten-ID.
+  const mailHref = (subject, body) => `mailto:${APP.mail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const platformTxt = () => `Standpunkt ${APP.version} · ${isNative ? "iOS-App" : "Web"} · ${LANG.toUpperCase()}`;
+  const feedbackHref = () => mailHref(L("Feedback zu Standpunkt", "Feedback on Standpunkt"),
+    L(`Was hat euch gefallen?\n\n\nWas hat gestört oder gefehlt?\n\n\nIdee für eine Frage?\n\n\n---\n${platformTxt()}`,
+      `What did you like?\n\n\nWhat bothered you or was missing?\n\n\nIdea for a question?\n\n\n---\n${platformTxt()}`));
+  const reportHref = (c) => mailHref(L(`Karte melden: ${c.id}`, `Report card: ${c.id}`),
+    L(`Karte: „${c.q}“ (${c.id})\n\nWas ist falsch oder problematisch?\n\n\n---\n${platformTxt()}`,
+      `Card: “${c.q}” (${c.id})\n\nWhat is wrong or problematic?\n\n\n---\n${platformTxt()}`));
   function callNative(plugin, method, opts) {
     if (!isNative) return Promise.reject(new Error("web"));
     try {
@@ -223,12 +239,19 @@
   // jeder Kalendertag nimmt die nächste. Gleiche IDs in beiden Sprachen, also auch dieselbe Frage.
   // Ausgelassen: Karten mit Warnhinweis und tiefe Karten (die Frage soll sich auch im Gruppenchat eignen).
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-  const DAILY_IDS = window.CARDS.filter((c) => !c.warn && c.depth <= 2).map((c) => c.id)
-    .sort((a, b) => hash("standpunkt:" + a) - hash("standpunkt:" + b) || (a < b ? -1 : 1));
+  // Neue Karten (Feld "since") kommen hinten an die Reihe. Der Anker hält den bisherigen Plan stabil:
+  // Bis die alte Runde durch ist, kommt jeden Tag dieselbe Frage wie vor dem Update.
+  const byHash = (a, b) => hash("standpunkt:" + a) - hash("standpunkt:" + b) || (a < b ? -1 : 1);
+  const dailyOk = (c) => !c.warn && c.depth <= 2;
+  const DAILY_IDS = window.CARDS.filter((c) => dailyOk(c) && !c.since).map((c) => c.id).sort(byHash)
+    .concat(window.CARDS.filter((c) => dailyOk(c) && c.since).map((c) => c.id).sort(byHash));
+  const DAILY_ANCHOR = 20798, DAILY_OLD_LEN = 77; // 11.12.2026, Länge des Pools vor v6
   function dailyCard() {
     const d = new Date();
     const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-    const id = DAILY_IDS[day % DAILY_IDS.length];
+    const n = DAILY_IDS.length;
+    const i = (((DAILY_ANCHOR % DAILY_OLD_LEN) + day - DAILY_ANCHOR) % n + n) % n;
+    const id = DAILY_IDS[i];
     return CARDS.find((c) => c.id === id) || null;
   }
   const todayLabel = () => new Date().toLocaleDateString(L("de-DE", "en-GB"), { day: "numeric", month: "long" });
@@ -601,13 +624,16 @@
           <span class="deck-txt"><b>${catTxt} · ${depTxt}</b><small>${avail.length ? L(`${avail.length} Karten, davon ${fresh} ungespielt`, `${avail.length} cards, ${fresh} not played yet`) : L("Wähle mindestens ein Thema und eine Tiefe", "Pick at least one topic and one depth")}</small></span>
           <span class="deck-edit">${L("Ändern", "Change")}</span>
         </button>`;
-      const G = CATS.gerechtigkeit;
-      const feature = G ? `<button class="feature" style="--c:${G.color}" data-a="focusPlay" data-v="gerechtigkeit">
-          <span class="feat-top"><span class="feat-badge">${L("Themenabend", "Theme night")}</span><span class="feat-n">${CARDS.filter((c) => c.cat === "gerechtigkeit").length} ${L("Fälle", "cases")}</span></span>
-          <b>${L("Knifflige Fälle", "Tricky cases")}</b>
-          <small>${L("Was ist gerecht? Gedankenexperimente mit Gesprächsleitfaden: vom Fall zum Prinzip, und zurück.", "What is fair? Thought experiments with a discussion guide: from the case to the principle, and back.")}</small>
+      const featBtn = (k, badge, unit, title, text) => CATS[k] ? `<button class="feature" style="--c:${CATS[k].color}" data-a="focusPlay" data-v="${k}">
+          <span class="feat-top"><span class="feat-badge">${badge}</span><span class="feat-n">${CARDS.filter((c) => c.cat === k).length} ${unit}</span></span>
+          <b>${title}</b>
+          <small>${text}</small>
           <span class="feat-cta">${L("Nur dieses Thema spielen", "Play only this topic")} <span aria-hidden="true">›</span></span>
         </button>` : "";
+      const feature = featBtn("denkfallen", L("Neu · Themenabend", "New · Theme night"), L("Fallen", "traps"), L("Denkfallen", "Thinking traps"),
+          L("Fragen, bei denen dein Kopf dich austrickst. Erst einordnen und reden, dann deckt die Karte die Falle auf.", "Questions where your mind tricks you. Vote and talk first, then the card reveals the trap."))
+        + featBtn("gerechtigkeit", L("Themenabend", "Theme night"), L("Fälle", "cases"), L("Knifflige Fälle", "Tricky cases"),
+          L("Was ist gerecht? Gedankenexperimente mit Gesprächsleitfaden: vom Fall zum Prinzip, und zurück.", "What is fair? Thought experiments with a discussion guide: from the case to the principle, and back."));
       const hideBtn = `<button data-a="hideInstall" aria-label="${L("Ausblenden", "Hide")}">×</button>`;
       const install = isNative || isStandalone || store.hideInstall ? ""
         : installPrompt ? `<div class="banner"><div>📲 <b>${L("Als App installieren:", "Install as an app:")}</b> ${L("läuft dann auch offline.", "then it works offline too.")} <button class="link-btn inline" data-a="installApp">${L("Installieren", "Install")}</button></div>${hideBtn}</div>`
@@ -667,7 +693,9 @@
         </button>
         <div class="foot-links">
           <button data-a="replayOnboarding">${L("So geht's", "How it works")}</button>
-          ${!isNative ? `<button data-a="shareApp">${L("Weiterempfehlen", "Share the app")}</button>` : ""}
+          <button data-a="shareApp">${L("Weiterempfehlen", "Share the app")}</button>
+          <a href="${esc(feedbackHref())}">${L("Feedback", "Feedback")}</a>
+          ${isNative && rateUrl ? `<a href="${esc(rateUrl)}">${L("Bewerten", "Rate")}</a>` : ""}
           ${langBtn("")}
           ${showLog ? `<button data-a="sheet" data-v="log">${L("Testprotokoll", "Test log")}</button>` : ""}
         </div>
@@ -832,6 +860,7 @@
           ${h("persp", "⚖️", L("Perspektiven", "Perspectives"))}
           ${h("twist", "🃏", L("Twist-Karte", "Twist card"))}
           ${c.facts ? h("facts", "📌", L("Fakten", "Facts")) : ""}
+          ${c.trap ? h("trap", "🧠", L("Die Denkfalle", "The trap")) : ""}
         </div>
         <div class="actions"><button class="btn btn-primary" data-a="beginPost">${L("Nochmal einordnen", "Vote again")}</button></div>
       </section>`;
@@ -888,6 +917,14 @@
           <p>${L("Würdet ihr das nochmal spielen?", "Would you play this again?")}</p>
           <div class="chips">${ag("ja", L("Ja", "Yes"))}${ag("vielleicht", L("Vielleicht", "Maybe"))}${ag("nein", L("Nein", "No"))}</div>
         </div>
+        ${S.again === "ja" ? `<div class="reco">
+            <p><b>${L("Schön!", "Great!")}</b> ${L("Kennt ihr noch eine Runde, die das mögen würde?", "Know another group who'd enjoy this?")}</p>
+            <button class="btn btn-secondary" data-a="shareApp">${L("Standpunkt weiterempfehlen", "Recommend Standpunkt")}</button>
+          </div>`
+          : S.again ? `<div class="reco">
+            <p>${L("Danke für die Ehrlichkeit. Was hat gefehlt? Zwei Sätze helfen mir sehr.", "Thanks for being honest. What was missing? Two sentences help me a lot.")}</p>
+            <a class="btn btn-secondary" href="${esc(feedbackHref())}">${L("Feedback per E-Mail", "Feedback by email")}</a>
+          </div>` : ""}
         <div class="grow"></div>
         <div class="actions"><button class="btn btn-primary" data-a="home">${L("Fertig", "Done")}</button></div>
       </section>`;
@@ -959,9 +996,15 @@
       const t = S.card.twist;
       return `<h3>${L("Twist-Karte", "Twist card")}</h3><div class="twist-card"><span class="lbl">${L("Neue Regel für diese Runde", "New rule for this round")}</span><b>${t.t}</b><p>${t.x}</p></div>`;
     },
+    trap() {
+      const t = S.card.trap;
+      return `<h3>${L("Die Denkfalle", "The thinking trap")}</h3><div class="twist-card trap-card"><span class="lbl">${L("Was dahintersteckt", "What's behind it")}</span><b>${t.t}</b><p>${t.x}</p></div>
+        <p class="disclaimer">${L("Erst reden, dann aufdecken: Wer die Falle kennt, tappt nicht weniger hinein, aber merkt es öfter.", "Talk first, then reveal: knowing the trap doesn't stop you falling in, but you notice it more often.")}</p>`;
+    },
     facts() {
       return `<h3>${L("Hintergrund", "Background")}</h3><ul class="facts">${S.card.facts.map((f) => `<li>${f}</li>`).join("")}</ul>
-        <p class="disclaimer">${L("Stand: Dezember 2026, ohne Gewähr. Fakten klären die Lage, entscheiden aber nicht die Wertefrage.", "As of December 2026, without guarantee. Facts clarify the situation, but they don't settle the question of values.")}</p>`;
+        <p class="disclaimer">${L("Stand: Dezember 2026, ohne Gewähr. Fakten klären die Lage, entscheiden aber nicht die Wertefrage.", "As of December 2026, without guarantee. Facts clarify the situation, but they don't settle the question of values.")}
+          <a href="${esc(reportHref(S.card))}">${L("Fehler melden", "Report an error")}</a></p>`;
     },
     exit() {
       if (!S.exitQ) S.exitQ = pick(EXITS);
@@ -973,6 +1016,7 @@
           ${inGame ? `<button class="btn btn-secondary" data-a="exitSwitch">${L("Thema wechseln", "Change topic")}</button>` : ""}
           <button class="btn btn-ghost" data-a="closeSheet">${L("Zurück zum Thema", "Back to the topic")}</button>
         </div>
+        ${inGame && S.card && !S.card.custom ? `<p class="report-line"><a href="${esc(reportHref(S.card))}">${L("Diese Karte ist falsch oder verletzend? Melden", "Is this card wrong or hurtful? Report it")}</a></p>` : ""}
         <nav class="legal-links" aria-label="${L("Rechtliches", "Legal")}">${legalLinks()}</nav>`;
     },
     names() {
@@ -1095,7 +1139,7 @@
     card.addEventListener("pointerup", end);
     card.addEventListener("pointercancel", end);
   }
-  const CLOSABLE = ["persp", "twist", "facts", "howto", "log"];
+  const CLOSABLE = ["persp", "twist", "facts", "trap", "howto", "log"];
   function render() {
     const html = screens[S.screen]();
     const close = CLOSABLE.includes(S.sheet) ? `<div class="actions"><button class="btn btn-secondary" data-a="closeSheet">${L("Schließen", "Close")}</button></div>` : "";
@@ -1259,16 +1303,18 @@
       return false;
     },
     shareApp() {
-      const url = location.origin + location.pathname;
+      // In der App: App-Store-Link (sobald bekannt), sonst die Web-Version, die auf jedem Handy läuft
+      const url = isNative ? (appStoreUrl || APP.web) : (/^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname : APP.web);
       const text = L("Standpunkt – ein Gesprächsspiel für eure Runde. Ein Handy reicht:", "Standpunkt – a conversation game for your table. One phone is enough:");
-      if (navigator.share) navigator.share({ title: "Standpunkt", text, url }).catch(() => {});
+      if (isNative) callNative("Share", "share", { title: "Standpunkt", text, url, dialogTitle: L("Standpunkt empfehlen", "Recommend Standpunkt") }).catch(() => {});
+      else if (navigator.share) navigator.share({ title: "Standpunkt", text, url }).catch(() => {});
       else fallbackCopy(`${text} ${url}`);
       return false;
     },
     sheet(v) {
       S.sheet = v;
       if (v === "exit") S.exitQ = pick(EXITS);
-      if (["persp", "twist", "facts"].includes(v)) S.used[v] = true;
+      if (["persp", "twist", "facts", "trap"].includes(v)) S.used[v] = true;
     },
     closeSheet() { S.sheet = null; },
     exitAnother() {

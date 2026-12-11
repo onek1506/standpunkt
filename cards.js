@@ -1,4 +1,4 @@
-// Standpunkt – Kartendeck v1 (Stand der Fakten: geprüft 05.12.2026, ohne Gewähr)
+// Standpunkt – Kartendeck v1 (Stand der Fakten: geprüft 11.12.2026, ohne Gewähr)
 // depth: 1 = leicht, 2 = mittel, 3 = tief
 // left/right: Beschriftung der Skala bei 0 bzw. 10 (max. ~3 Wörter)
 
@@ -13,6 +13,8 @@ window.CATEGORIES = {
   geschichte:     { label: "Geschichte",     color: "#B58CE0", desc: "Wie wir mit gestern umgehen" },
   moral:          { label: "Moral",          color: "#D9C36A", desc: "Was würdest du tun?" },
   gerechtigkeit:  { label: "Gerechtigkeit",  color: "#D2557A", desc: "Knifflige Fälle, mit Leitfaden" },
+  denkfallen:     { label: "Denkfallen",     color: "#B7D35A", desc: "Wie dein Kopf dich austrickst" },
+  ich:            { label: "Ich & ihr",      color: "#F2A6C8", desc: "Wie gut kennt ihr euch?" },
 };
 
 window.DEPTHS = { 1: "Leicht", 2: "Mittel", 3: "Tief" };
@@ -1463,7 +1465,329 @@ window.CARDS = [
     ] },
   },
 
+  // ---------- v6 (11.12.2026): Denkfallen und „Ich & ihr“ ----------
+  // Denkfallen: Nach dem Gespräch deckt die Karte „Die Denkfalle“ auf, welcher Denkfehler in der Frage steckt.
+  {
+    id: "konzertkarte", cat: "denkfallen", depth: 1, since: 6,
+    q: "Du hast 60 € für ein Konzert bezahlt. Am Abend bist du müde und draußen schüttet es. Wie wahrscheinlich gehst du trotzdem hin?",
+    ctx: "Das Ticket lässt sich nicht mehr verkaufen und nicht zurückgeben.",
+    left: "Ich bleib daheim", right: "Ich geh hin",
+    persp: [
+      { t: "Sonst ist das Geld verschenkt", x: "Ich habe dafür bezahlt, also nutze ich es auch. Und meistens ist es dann doch ein schöner Abend." },
+      { t: "Das Geld ist so oder so weg", x: "Ob ich gehe oder nicht, die 60 € kommen nicht zurück. Die Frage ist nur: Habe ich jetzt Lust?" },
+    ],
+    twist: { t: "Gegenprobe", x: "Stellt euch vor, ihr hättet das Ticket geschenkt bekommen. Wer würde dann noch hingehen? Ändert sich eure Zahl?" },
+    facts: null,
+    trap: { t: "Versunkene Kosten", x: "Geld, Zeit oder Mühe, die schon weg sind, beeinflussen unsere Entscheidungen, obwohl sie sich nicht mehr ändern lassen. Rational zählt nur, was ab jetzt passiert. Der gleiche Fehler steckt in „Jetzt habe ich schon so viel in das Studium, die Beziehung, das Projekt gesteckt …“." },
+  },
+  {
+    id: "operation", cat: "denkfallen", depth: 2, since: 6,
+    q: "Dir wird eine Operation empfohlen. Von 100 Menschen, die sie bekommen, leben nach fünf Jahren noch 90. Wie sehr würdest du dich dafür entscheiden?",
+    ctx: "Ohne Operation wäre deine Lage ernst, aber nicht sofort lebensbedrohlich.",
+    left: "Eher nicht", right: "Auf jeden Fall",
+    persp: [
+      { t: "90 von 100 ist viel", x: "Die Chancen stehen gut. Wer zögert, riskiert, dass es ohne Operation schlimmer wird." },
+      { t: "Jeder zehnte stirbt", x: "Bei einem so hohen Risiko will ich erst wissen, welche Alternativen es gibt." },
+    ],
+    twist: { t: "Anders gesagt", x: "Lest die Frage nochmal vor, aber so: „Von 100 Menschen sind nach fünf Jahren 10 gestorben.“ Würde jemand jetzt anders einordnen?" },
+    facts: null,
+    trap: { t: "Der Rahmen", x: "„90 von 100 überleben“ und „10 von 100 sterben“ ist genau dasselbe, fühlt sich aber anders an. In Studien entschieden sich deutlich mehr Menschen für eine Behandlung, wenn von Überlebenden statt von Toten die Rede war, auch Ärztinnen und Ärzte. Wie etwas formuliert ist, verändert die Entscheidung." },
+  },
+  {
+    id: "pullover", cat: "denkfallen", depth: 1, since: 6,
+    q: "Ein Pullover kostete früher 129 €, jetzt ist er auf 49 € reduziert. Wie gut ist das Angebot?",
+    ctx: "Er gefällt dir, aber du hast eigentlich genug Pullover.",
+    left: "Kein Schnäppchen", right: "Sofort kaufen",
+    persp: [
+      { t: "80 € gespart", x: "Für einen Pullover dieser Qualität zahlt man sonst viel mehr. So eine Gelegenheit kommt nicht oft." },
+      { t: "49 € ausgegeben", x: "Ich spare nichts, ich gebe Geld für etwas aus, das ich nicht brauche. Der alte Preis ist egal." },
+    ],
+    twist: { t: "Ohne Anker", x: "Jeder sagt, was er für diesen Pullover zahlen würde, wenn kein alter Preis dranstünde. Liegt das unter 49 €?" },
+    facts: null,
+    trap: { t: "Der Anker", x: "Die erste Zahl, die wir sehen, prägt unser Urteil, selbst wenn sie willkürlich ist. In einem bekannten Experiment drehten Menschen ein Glücksrad und sollten dann schätzen, wie viel Prozent der UN-Staaten afrikanisch sind. Wer eine 10 gedreht hatte, schätzte im Schnitt 25 %, wer eine 65 gedreht hatte, 45 %. Durchgestrichene Preise funktionieren genauso." },
+  },
+  {
+    id: "muenzwurf", cat: "denkfallen", depth: 1, since: 6,
+    q: "Ein Münzwurf: Bei Kopf verlierst du 100 €, bei Zahl gewinnst du 150 €. Wie gern spielst du mit?",
+    ctx: "Einmal, mit echtem Geld. Die Münze ist fair.",
+    left: "Niemals", right: "Sofort",
+    persp: [
+      { t: "Mathematisch ein gutes Geschäft", x: "Im Schnitt gewinne ich 25 € pro Wurf. Wer da ablehnt, lässt Geld liegen." },
+      { t: "Verlieren tut mehr weh", x: "Die 100 € fehlen mir wirklich, die 150 € wären nur nett. Ich will das Risiko nicht." },
+    ],
+    twist: { t: "Ab wann?", x: "Jeder nennt den Gewinn, ab dem er mitspielen würde, wenn der Verlust bei 100 € bleibt. Wer liegt am höchsten?" },
+    facts: null,
+    trap: { t: "Verlustangst", x: "Verluste wiegen für die meisten Menschen etwa doppelt so schwer wie gleich große Gewinne. Deshalb lehnen viele diese Wette ab, obwohl sie im Schnitt Geld bringt. Typisch ist, dass erst ein möglicher Gewinn von rund 200 € gegen 100 € Verlust als fair empfunden wird." },
+  },
+  {
+    id: "ticket-verkaufen", cat: "denkfallen", depth: 1, since: 6,
+    q: "Du hast für 80 € eine Karte für ein ausverkauftes Konzert deiner Lieblingsband. Jemand bietet dir 200 €. Wie sehr würdest du verkaufen?",
+    ctx: "Du freust dich auf das Konzert, aber 200 € sind viel Geld.",
+    left: "Niemals", right: "Sofort verkauft",
+    persp: [
+      { t: "Erlebnisse statt Geld", x: "Das Konzert ist einmalig, 200 € gibt man schnell wieder für irgendwas aus." },
+      { t: "120 € Gewinn", x: "So viel Freude ist das eine Konzert nicht wert. Ich schaue es mir auf Video an und gehe gut essen." },
+    ],
+    twist: { t: "Die andere Seite", x: "Wer würde für genau diese Karte 200 € bezahlen, wenn er sie nicht hätte? Vergleicht die Zahl mit eurer Antwort." },
+    facts: null,
+    trap: { t: "Besitz macht wertvoll", x: "Was uns gehört, schätzen wir höher ein als dasselbe Ding im Laden. In Experimenten bekamen Studierende eine Tasse geschenkt. Für den Verkauf verlangten sie mehr als doppelt so viel, wie andere für dieselbe Tasse zahlen wollten. Viele würden die Karte für 200 € nicht verkaufen, aber auch nie 200 € dafür zahlen." },
+  },
+  {
+    id: "planung", cat: "denkfallen", depth: 1, since: 6,
+    q: "Wie gut schätzt du ein, wie lange deine Vorhaben dauern?",
+    ctx: "Umzug, Hausarbeit, Steuererklärung, Renovierung: Wie oft passt deine Planung?",
+    left: "Immer zu optimistisch", right: "Auf den Tag genau",
+    persp: [
+      { t: "Mit Erfahrung klappt das", x: "Wer ehrlich plant und Puffer einbaut, liegt meistens richtig." },
+      { t: "Es kommt immer was dazwischen", x: "Krankheit, Lieferprobleme, Ablenkung: Man rechnet mit dem Normalfall, aber der Normalfall tritt selten ein." },
+    ],
+    twist: { t: "Beichte", x: "Jeder nennt ein Vorhaben, das viel länger gedauert hat als geplant, und um wie viel. Wer hat sich am stärksten verschätzt?" },
+    facts: [
+      "Die Elbphilharmonie in Hamburg sollte 2010 eröffnen. Eröffnet wurde sie im Januar 2017, die Kosten für die Stadt stiegen von geplanten 77 Mio. € auf 789 Mio. €.",
+      "Der Flughafen BER sollte 2011 eröffnen, eröffnet wurde er im Oktober 2020.",
+    ],
+    trap: { t: "Der Planungsfehlschluss", x: "Wir planen mit dem besten Fall und vergessen, wie lange ähnliche Vorhaben früher gedauert haben. In einer Studie schätzten Studierende im Schnitt 34 Tage für ihre Abschlussarbeit. Tatsächlich brauchten sie 55 Tage, und nur etwa ein Drittel war rechtzeitig fertig. Hilft: Fragen, wie lange es bei anderen gedauert hat." },
+  },
+  {
+    id: "haie", cat: "denkfallen", depth: 1, since: 6,
+    q: "Wie mulmig ist dir beim Schwimmen im Meer, weil es dort Haie geben könnte?",
+    ctx: "Gemeint ist ein normaler Badestrand am Mittelmeer oder Atlantik.",
+    left: "Gar nicht", right: "Sehr mulmig",
+    persp: [
+      { t: "Lieber vorsichtig", x: "Ein Haiangriff ist selten, aber wenn, dann richtig. Ein bisschen Respekt vor dem Meer schadet nicht." },
+      { t: "Angst vor dem Falschen", x: "Die echten Gefahren am Strand sind Strömung, Hitze und Alkohol. Über die redet nur niemand." },
+    ],
+    twist: { t: "Was ist gefährlicher?", x: "Jeder nennt etwas aus dem Alltag, von dem er glaubt, dass es gefährlicher ist als Haie. Wer hat die überraschendste Antwort?" },
+    facts: [
+      "Weltweit werden pro Jahr meist zwischen 40 und 80 unprovozierte Haiangriffe gezählt, davon enden in der Regel weniger als zehn tödlich.",
+      "In Deutschland ertrinken jedes Jahr mehrere hundert Menschen, die meisten in Seen und Flüssen.",
+    ],
+    trap: { t: "Was im Kopf ist, wirkt häufig", x: "Wir schätzen Gefahren danach ein, wie leicht uns Beispiele einfallen. Haiangriffe sind dramatisch, bekommen viel Aufmerksamkeit und bleiben hängen. Ertrinken ist viel häufiger, aber selten in den Nachrichten." },
+  },
+  {
+    id: "finanzkrise", cat: "denkfallen", depth: 2, since: 6,
+    q: "Hätte man die Finanzkrise 2008 kommen sehen müssen?",
+    ctx: "Ab 2007 platzte in den USA eine Immobilienblase. 2008 brach die Bank Lehman Brothers zusammen, die Krise erfasste die ganze Welt.",
+    left: "Nicht vorhersehbar", right: "Klar absehbar",
+    persp: [
+      { t: "Die Warnzeichen waren da", x: "Faule Kredite, überhitzte Immobilienpreise, riskante Finanzprodukte: Einige haben genau davor gewarnt. Man wollte es nur nicht hören." },
+      { t: "Hinterher ist man immer schlauer", x: "Es gab auch viele Warnungen vor Krisen, die nie kamen. Damals sahen die meisten Fachleute keine Katastrophe voraus." },
+    ],
+    twist: { t: "Eure Fehlprognose", x: "Jeder nennt eine Vorhersage, bei der er sich mal ganz sicher war und die falsch war." },
+    facts: [
+      "Die Investmentbank Lehman Brothers beantragte am 15. September 2008 Insolvenz.",
+      "Die deutsche Wirtschaftsleistung sank 2009 um rund 5,7 %, der stärkste Einbruch seit Gründung der Bundesrepublik.",
+    ],
+    trap: { t: "Der Rückschaufehler", x: "Wenn wir wissen, wie etwas ausgegangen ist, kommt es uns im Nachhinein zwangsläufig vor. In Experimenten schätzten Menschen, die den Ausgang kannten, ihn als viel wahrscheinlicher ein als Menschen, die ihn nicht kannten. Das „Hab ich doch gewusst“-Gefühl ist oft eine nachträgliche Erinnerung." },
+  },
+  {
+    id: "abbrecher", cat: "denkfallen", depth: 2, since: 6,
+    q: "Manche der erfolgreichsten Gründer haben ihr Studium abgebrochen. Ist ein Abbruch für eine gute Geschäftsidee mutig oder leichtsinnig?",
+    ctx: "Du studierst im vierten Semester und hast eine Idee, an die du glaubst.",
+    left: "Leichtsinnig", right: "Mutig",
+    persp: [
+      { t: "Wer nichts wagt …", x: "Gute Gelegenheiten warten nicht. Das Studium kann man später nachholen, die Idee vielleicht nicht." },
+      { t: "Man sieht nur die Gewinner", x: "Für jeden berühmten Abbrecher gibt es Tausende, die gescheitert sind. Von denen erzählt nur niemand." },
+    ],
+    twist: { t: "Die unsichtbaren Fälle", x: "Nennt ein „Erfolgsrezept“, das ihr nur aus Geschichten von Gewinnern kennt. Was ist mit denen passiert, die es genauso gemacht haben?" },
+    facts: null,
+    trap: { t: "Der Überlebende-Fehler", x: "Wir sehen nur, wer es geschafft hat, und halten deren Weg für das Rezept. Im Zweiten Weltkrieg wollte man Bomber dort panzern, wo zurückkehrende Flugzeuge die meisten Einschusslöcher hatten. Ein Statistiker riet zum Gegenteil: Die Flugzeuge mit Treffern an den anderen Stellen waren gar nicht zurückgekommen." },
+  },
+  {
+    id: "roulette", cat: "denkfallen", depth: 1, since: 6,
+    q: "Beim Roulette kam fünfmal hintereinander Rot. Wie sehr würdest du jetzt auf Schwarz setzen?",
+    ctx: "Ein normaler Roulettetisch, keine Tricks.",
+    left: "Egal, was ich setze", right: "Jetzt Schwarz!",
+    persp: [
+      { t: "Irgendwann muss Schwarz kommen", x: "Sechsmal Rot hintereinander ist extrem selten. Die Wahrscheinlichkeit spricht doch für Schwarz." },
+      { t: "Die Kugel weiß nichts", x: "Jeder Wurf ist neu. Die Kugel erinnert sich nicht an die letzten fünf." },
+    ],
+    twist: { t: "Die heiße Hand", x: "Und andersherum: Wer würde jetzt auf Rot setzen, weil Rot gerade „läuft“? Wo kennt ihr dieses Gefühl aus dem Alltag?" },
+    facts: [
+      "Am 18. August 1913 fiel im Casino von Monte Carlo 26-mal hintereinander Schwarz. Viele Spieler verloren große Summen, weil sie immer wieder auf Rot setzten.",
+    ],
+    trap: { t: "Der Spielerfehlschluss", x: "Wir glauben, dass sich Zufall kurzfristig ausgleicht. Aber Rot und Schwarz bleiben bei jedem Wurf gleich wahrscheinlich, egal was vorher kam. Wegen der grünen Null verliert man beim Roulette übrigens auf Dauer immer ein bisschen." },
+  },
+  {
+    id: "autofahren", cat: "denkfallen", depth: 1, since: 6,
+    q: "Wie gut fährst du Auto, verglichen mit allen anderen?",
+    ctx: "Wer keinen Führerschein hat, nimmt Radfahren oder etwas, das er regelmäßig macht.",
+    left: "Schlechter als die meisten", right: "Viel besser",
+    persp: [
+      { t: "Ich kenne mich", x: "Ich fahre viel, hatte nie einen Unfall und sehe täglich, wie schlecht andere fahren." },
+      { t: "Das denken alle", x: "Die anderen sehen ihre Fehler bei mir genauso. Ich merke meine eigenen nur nicht." },
+    ],
+    twist: { t: "Gegencheck", x: "Jeder ordnet jetzt die Person rechts von sich ein. Wo liegt der Durchschnitt des Tisches diesmal?" },
+    facts: null,
+    trap: { t: "Alle über dem Durchschnitt", x: "Die meisten Menschen halten sich für überdurchschnittlich, beim Autofahren, bei Humor oder Ehrlichkeit. In einer bekannten Studie sahen sich 93 % der befragten US-Studierenden als sicherere Fahrer als die Hälfte aller Fahrer. Das geht rechnerisch nicht. Schaut auf euer Ergebnis: Liegt der Tisch über 5?" },
+  },
+  {
+    id: "kritik-lob", cat: "denkfallen", depth: 2, since: 6,
+    q: "Nach einem Anschiss läuft es oft besser, nach einem Lob oft schlechter. Wirkt Kritik also besser als Lob?",
+    ctx: "Ein Trainer bemerkt: Lobt er nach einem super Spiel, ist das nächste schwächer. Schimpft er nach einem schlechten, ist das nächste besser.",
+    left: "Lob wirkt besser", right: "Kritik wirkt besser",
+    persp: [
+      { t: "Druck bringt Leistung", x: "Wer gelobt wird, lehnt sich zurück. Wer Kritik bekommt, strengt sich an. Das sieht man doch." },
+      { t: "Es ist Zufall", x: "Nach einem besonders guten Spiel ist das nächste fast immer schwächer, auch ohne Lob. Der Trainer bildet sich den Effekt nur ein." },
+    ],
+    twist: { t: "Der Fluch", x: "Wer kennt so einen „Fluch“? Etwa: Wer auf dem Titelblatt ist, hat danach ein Formtief. Woran könnte das wirklich liegen?" },
+    facts: null,
+    trap: { t: "Rückkehr zur Mitte", x: "Auf eine außergewöhnlich gute oder schlechte Leistung folgt meistens eine durchschnittlichere, weil Glück und Pech beteiligt waren. Fluglehrer waren überzeugt, dass Tadel wirkt und Lob schadet. Dabei kehrten ihre Flugschüler einfach zum Normalmaß zurück, egal, was die Lehrer sagten." },
+  },
+  {
+    id: "regal", cat: "denkfallen", depth: 1, since: 6,
+    q: "Ist ein selbst aufgebautes Möbelstück mehr wert als dasselbe, fertig geliefert?",
+    ctx: "Gleiches Regal, gleiches Material. Einmal hast du drei Stunden geschraubt, einmal kam es fertig.",
+    left: "Gleich viel wert", right: "Viel mehr wert",
+    persp: [
+      { t: "Da steckt Arbeit drin", x: "Ich habe Zeit und Mühe investiert. Das Regal ist jetzt ein bisschen meins." },
+      { t: "Ein Regal ist ein Regal", x: "Beim Verkaufen fragt niemand, wer es aufgebaut hat. Eher im Gegenteil." },
+    ],
+    twist: { t: "Was habt ihr gebaut?", x: "Jeder nennt etwas, das er selbst gemacht hat und viel zu sehr liebt: Möbel, Kuchen, Strickschal, Präsentation." },
+    facts: null,
+    trap: { t: "Der Selbstbau-Effekt", x: "Was wir selbst gebaut haben, schätzen wir höher ein, auch wenn es objektiv schlechter ist. In Experimenten schätzten Menschen ihre eigenen, eher schiefen Origami-Figuren fast so hoch ein wie Figuren von Profis. Unbeteiligte hätten dafür nur einen Bruchteil bezahlt. Forschende nennen das nach dem Möbelhaus den IKEA-Effekt." },
+  },
+  {
+    id: "gegenargumente", cat: "denkfallen", depth: 2, since: 6,
+    q: "Wie offen bist du wirklich für gute Argumente der Gegenseite?",
+    ctx: "Denk an ein Thema, das dir wichtig ist: Ernährung, Politik, Erziehung, Fußball.",
+    left: "Kaum", right: "Völlig offen",
+    persp: [
+      { t: "Ich prüfe beide Seiten", x: "Ich lese auch Meinungen, die mir nicht passen, und habe schon oft meine Meinung geändert." },
+      { t: "Niemand ist so offen, wie er denkt", x: "Wir suchen uns Informationen, die uns bestätigen, und finden Gegenargumente schwächer. Das merkt man selbst am wenigsten." },
+    ],
+    twist: { t: "Beweisprobe", x: "Jeder nennt eine Meinung, die er in den letzten fünf Jahren wirklich geändert hat. Wer findet keine?" },
+    facts: null,
+    trap: { t: "Die Bestätigungsfalle", x: "Wir achten auf Informationen, die zu unserer Meinung passen, und übersehen den Rest. In Experimenten lasen Befürworter und Gegner einer Position dieselben gemischten Studien. Danach waren beide Seiten noch überzeugter von ihrer Meinung als vorher." },
+  },
 
+  // „Ich & ihr“: Persönliche Fragen. Das Schätzen des Tisches wird hier zum Spiel „Wie gut kennt ihr euch?“
+  {
+    id: "nachteule", cat: "ich", depth: 1, since: 6,
+    q: "Bist du eher Frühaufsteher oder Nachteule?",
+    ctx: "Wann bist du von allein wach und wann am klarsten im Kopf?",
+    left: "Frühaufsteher", right: "Nachteule",
+    persp: [
+      { t: "Der frühe Vogel", x: "Morgens ist es ruhig, man schafft viel, bevor die anderen aufwachen." },
+      { t: "Die Nacht gehört mir", x: "Abends kommen die besten Ideen und Gespräche. Früh aufstehen ist kein Charakterzug, sondern Gewohnheit." },
+    ],
+    twist: { t: "Wer kennt wen?", x: "Jeder tippt, wer am Tisch am spätesten ins Bett geht. Dann auflösen: Wann war es gestern?" },
+    facts: null,
+  },
+  {
+    id: "einlenken", cat: "ich", depth: 1, since: 6,
+    q: "Nach einem Streit: Wie oft bist du die Person, die zuerst einlenkt?",
+    ctx: "Mit Partnerin oder Partner, Familie, Freunden.",
+    left: "Nie zuerst", right: "Immer zuerst",
+    persp: [
+      { t: "Einlenken ist Stärke", x: "Wer zuerst die Hand reicht, zeigt, dass ihm die Beziehung wichtiger ist als Rechthaben." },
+      { t: "Nicht immer der Gleiche", x: "Wenn immer dieselbe Person nachgibt, lernt die andere nie, sich zu entschuldigen." },
+    ],
+    twist: { t: "Fremdbild", x: "Wer die Person gut kennt, darf widersprechen: Stimmt die Zahl?" },
+    facts: null,
+  },
+  {
+    id: "bildschirmzeit", cat: "ich", depth: 1, since: 6,
+    q: "Wie viele Stunden am Tag bist du im Schnitt am Handy? 0 heißt gar nicht, 10 heißt zehn Stunden oder mehr.",
+    ctx: "Erst schätzen, dann nachschauen.",
+    left: "0 Stunden", right: "10 Stunden",
+    persp: [
+      { t: "Ist halt alles drauf", x: "Nachrichten, Musik, Karte, Arbeit: Handyzeit ist nicht automatisch verschwendete Zeit." },
+      { t: "Es frisst Zeit", x: "Jede Stunde am Handy fehlt woanders. Die meisten wären erschrocken, wenn sie ehrlich nachsehen." },
+    ],
+    twist: { t: "Wahrheit", x: "Alle schauen jetzt in die Bildschirmzeit ihres Handys. Wer lag am weitesten daneben?" },
+    facts: [
+      "In Umfragen liegt die tägliche Smartphone-Nutzung in Deutschland bei vielen Erwachsenen bei mehreren Stunden. Selbsteinschätzungen liegen oft deutlich unter den gemessenen Werten.",
+    ],
+  },
+  {
+    id: "komplimente", cat: "ich", depth: 1, since: 6,
+    q: "Wie gut kannst du Komplimente einfach annehmen?",
+    ctx: "Ohne „Ach, das war doch nichts“ oder sofortiges Gegenkompliment.",
+    left: "Ganz schlecht", right: "Sehr gut",
+    persp: [
+      { t: "Bescheidenheit ist sympathisch", x: "Wer Komplimente abwiegelt, wirkt nicht eingebildet. Das ist einfach Höflichkeit." },
+      { t: "Ein Danke reicht", x: "Wer abwiegelt, sagt dem anderen indirekt, dass er sich irrt. Ein einfaches Danke ist das schönere Geschenk." },
+    ],
+    twist: { t: "Übung", x: "Jeder macht der Person links ein ehrliches Kompliment. Erlaubte Antwort: nur „Danke“." },
+    facts: null,
+  },
+  {
+    id: "urlaub-planen", cat: "ich", depth: 1, since: 6,
+    q: "Urlaub: Alles vorher durchplanen oder einfach losfahren?",
+    ctx: "Unterkunft, Ausflüge, Restaurants.",
+    left: "Alles planen", right: "Völlig spontan",
+    persp: [
+      { t: "Planung ist Vorfreude", x: "Wer plant, verpasst nichts, steht nicht vor ausgebuchten Hotels und hat mehr vom Urlaub." },
+      { t: "Die besten Momente sind ungeplant", x: "Die schönsten Erinnerungen entstehen, wenn etwas schiefgeht oder man zufällig etwas entdeckt." },
+    ],
+    twist: { t: "Reisepartner", x: "Mit wem am Tisch würdet ihr auf keinen Fall zusammen verreisen, und warum? Liebevoll bleiben." },
+    facts: null,
+  },
+  {
+    id: "geheimnis", cat: "ich", depth: 1, since: 6,
+    q: "Wie gut kannst du ein Geheimnis für dich behalten?",
+    ctx: "Auch wenn es richtig spannend ist und die beste Freundin oder der Partner fragt.",
+    left: "Gar nicht", right: "Wie ein Grab",
+    persp: [
+      { t: "Ein Geheimnis ist ein Versprechen", x: "Wer etwas anvertraut bekommt, schweigt, auch gegenüber den Liebsten." },
+      { t: "Der Partner zählt nicht", x: "Paare erzählen sich alles. Wer ein Geheimnis teilt, rechnet damit, dass es der Partner erfährt." },
+    ],
+    third: "Kommt drauf an, wessen Geheimnis es ist.",
+    twist: { t: "Der Tisch urteilt", x: "Jeder schätzt die Person rechts ein: Wem würdet ihr ein großes Geheimnis anvertrauen?" },
+    facts: null,
+  },
+  {
+    id: "risiko", cat: "ich", depth: 2, since: 6,
+    q: "Wie risikofreudig bist du im Leben?",
+    ctx: "Bei Job, Geld, Reisen, Liebe.",
+    left: "Sicherheit zuerst", right: "Volles Risiko",
+    persp: [
+      { t: "Sicherheit gibt Freiheit", x: "Wer abgesichert ist, schläft ruhig und kann sich auf die schönen Dinge konzentrieren." },
+      { t: "Wer nichts wagt, bereut", x: "Am Ende bereut man eher, was man nicht getan hat, als das, was schiefging." },
+    ],
+    twist: { t: "Das größte Risiko", x: "Jeder erzählt kurz das größte Risiko, das er je eingegangen ist, und ob es sich gelohnt hat." },
+    facts: null,
+  },
+  {
+    id: "auswandern", cat: "ich", depth: 2, since: 6,
+    q: "Könntest du dir vorstellen, für immer in ein anderes Land zu ziehen?",
+    ctx: "Mit Job und Wohnung, aber ohne die Menschen, die du jetzt um dich hast.",
+    left: "Niemals", right: "Sofort",
+    persp: [
+      { t: "Die Welt ist groß", x: "Ein Leben an einem Ort ist eine Möglichkeit von vielen. Neue Länder verändern einen, meistens zum Guten." },
+      { t: "Heimat sind Menschen", x: "Familie und alte Freunde ersetzt man nicht. Was nützt das schönste Land, wenn niemand da ist?" },
+    ],
+    twist: { t: "Wohin?", x: "Jeder nennt das Land, in das er ziehen würde, und was ihm von hier am meisten fehlen würde." },
+    facts: null,
+  },
+  {
+    id: "nein-sagen", cat: "ich", depth: 2, since: 6,
+    q: "Wie leicht fällt es dir, Nein zu sagen?",
+    ctx: "Zu Kollegen, Freunden, Familie, wenn sie um einen Gefallen bitten.",
+    left: "Sehr schwer", right: "Ganz leicht",
+    persp: [
+      { t: "Hilfsbereitschaft verbindet", x: "Wer oft Ja sagt, ist beliebt und bekommt auch selbst Hilfe, wenn er sie braucht." },
+      { t: "Jedes Ja ist ein Nein zu etwas anderem", x: "Wer nie Nein sagt, hat keine Zeit für sich und die wichtigen Dinge." },
+    ],
+    twist: { t: "Das letzte Ja", x: "Jeder nennt das letzte Mal, als er Ja gesagt hat, aber Nein meinte." },
+    facts: null,
+  },
+  {
+    id: "zufrieden", cat: "ich", depth: 3, since: 6,
+    q: "Wie zufrieden bist du gerade mit deinem Leben?",
+    ctx: "Keine Pflicht, zu erklären. Die Zahl allein ist schon viel.",
+    left: "Gar nicht", right: "Völlig",
+    persp: [
+      { t: "Zufriedenheit ist eine Entscheidung", x: "Wer auf das schaut, was gut läuft, ist zufriedener, egal wie die Umstände sind." },
+      { t: "Unzufriedenheit treibt an", x: "Wer nie unzufrieden ist, verändert nichts. Ein bisschen Unruhe gehört dazu." },
+    ],
+    twist: { t: "Eine Sache", x: "Wer mag, nennt eine Sache, die seine Zahl um einen Punkt erhöhen würde." },
+    facts: [
+      "In Befragungen ordnen sich Menschen in Deutschland auf einer Skala von 0 bis 10 im Schnitt bei etwa 7 ein.",
+    ],
+    warn: "Diese Frage kann persönlich werden. Niemand muss erklären, warum er wo steht. Der Notausgang ist oben rechts.",
+  },
 ];
 
 window.EXITS = [

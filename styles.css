@@ -560,3 +560,16 @@ input, textarea { font: inherit; }
 .legal-links a { color: var(--muted); font-size: 13px; padding: 6px 2px; text-decoration: none; white-space: nowrap; }
 .legal-links a:hover, .legal-links a:focus-visible { color: var(--text); text-decoration: underline; }
 .sheet .legal-links { justify-content: flex-start; margin-top: 10px; }
+
+/* Denkfallen: Auflösungskarte */
+.trap-card { background: #B7D35A; color: #1c2408; }
+
+/* Empfehlen, Feedback, Karte melden */
+.foot-links a { color: var(--faint); font-size: 14px; padding: 6px 4px; white-space: nowrap; text-decoration: none; }
+.foot-links a:hover, .foot-links a:focus-visible { color: var(--muted); text-decoration: underline; }
+.reco { margin-top: 16px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 12px; }
+.reco p { margin: 0; color: var(--muted); }
+.reco p b { color: var(--text); }
+a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.report-line { margin: 14px 0 0; font-size: 13px; text-align: center; }
+.report-line a, .disclaimer a { color: var(--muted); }
